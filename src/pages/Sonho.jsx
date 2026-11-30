@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useEstado, useCorTema } from '../lib/estado.jsx';
-import { STATUS, CORES, dataLonga, dataCurta, tituloDe, contarTemas, novoId, duracao, paraCampoData, deCampoData } from '../lib/sonhos.js';
+import { STATUS, CORES, ehAnotacao, novoSonho, dataLonga, dataCurta, tituloDe, contarTemas, novoId, duracao, paraCampoData, deCampoData } from '../lib/sonhos.js';
 import { transcricaoNoServidor, transcreverAudio } from '../lib/transcrever.js';
 import { sugerirTemas, sugerirTemasIA, juntarIA } from '../lib/temasAuto.js';
 import { iaLigada } from '../lib/ia.js';
@@ -69,6 +69,31 @@ export default function Sonho() {
       <Link to={enderecoAcervo()}>Voltar para o acervo</Link>
     </div>
   );
+
+  const anot = ehAnotacao(s);
+  const ligados = (s.ligados || []).map((lid) => sonhos.find((x) => x.id === lid)).filter(Boolean);
+  const rotuloDe = (x) => dataCurta(x.sonhado_em) + ' · ' + (x.titulo?.trim() || (x.texto || '').slice(0, 40) || 'sem título') + (ehAnotacao(x) ? ' (anotação)' : '');
+  // Liga dos dois lados: o outro registro também passa a apontar para este.
+  function ligar(outro) {
+    if (!outro || outro.id === s.id || s.ligados?.includes(outro.id)) return;
+    mudar({ ligados: [...(s.ligados || []), outro.id] }, true);
+    if (!outro.ligados?.includes(s.id)) salvar({ ...outro, ligados: [...(outro.ligados || []), s.id] });
+  }
+  function desligar(outro) {
+    mudar({ ligados: (s.ligados || []).filter((x) => x !== outro.id) }, true);
+    salvar({ ...outro, ligados: (outro.ligados || []).filter((x) => x !== s.id) });
+  }
+  // A parte selecionada do relato vira uma anotação nova, ligada a este sonho.
+  async function separarEmAnotacao() {
+    const el = relato.current;
+    const [a, b] = el ? [el.selectionStart, el.selectionEnd] : [0, 0];
+    if (!el || a === b) { avisar('Selecione no relato a parte que não é sonho e toque de novo.'); return; }
+    const trecho = s.texto.slice(a, b).trim();
+    const nova = novoSonho({ tipo: 'anotacao', texto: trecho, sonhado_em: s.sonhado_em, ligados: [s.id] });
+    await salvar(nova);
+    mudar({ texto: (s.texto.slice(0, a) + s.texto.slice(b)).replace(/\n{3,}/g, '\n\n').trim(), ligados: [...(s.ligados || []), nova.id] }, true);
+    avisar('Virou uma anotação ligada a este sonho.');
+  }
 
   // Salva sozinho, meio segundo depois da última mudança.
   function mudar(parcial, imediato = false) {
@@ -197,7 +222,7 @@ export default function Sonho() {
       <article className="painel" style={{ flex: '999 1 560px', minWidth: 0, padding: 'clamp(20px, 4vw, 36px)', display: 'flex', flexDirection: 'column', gap: 18 }}>
         {editandoData ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <label htmlFor="quando" className="rotulo">Quando sonhou</label>
+            <label htmlFor="quando" className="rotulo">{anot ? 'Quando' : 'Quando sonhou'}</label>
             <input id="quando" type="datetime-local" value={paraCampoData(s.sonhado_em)}
               onChange={(e) => { const iso = deCampoData(e.target.value); if (iso) mudar({ sonhado_em: iso }); }}
               style={{ height: 40, padding: '0 10px', border: '1px solid var(--line-strong)', borderRadius: 10, fontSize: 15 }} />
@@ -208,6 +233,11 @@ export default function Sonho() {
             <Calendario size={14} /> {dataLonga(s.sonhado_em)} <span className="data-mudar">mudar</span>
           </button>
         )}
+        <div role="radiogroup" aria-label="Tipo de registro" className="tipo-registro">
+          {[['sonho', 'Sonho'], ['anotacao', 'Anotação']].map(([k, r]) => (
+            <button key={k} type="button" role="radio" aria-checked={(s.tipo || 'sonho') === k} className={(s.tipo || 'sonho') === k ? 'ativo' : ''} onClick={() => mudar({ tipo: k }, true)}>{r}</button>
+          ))}
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <label className="sr" htmlFor="titulo">Título</label>
           <input id="titulo" value={s.titulo} onChange={(e) => mudar({ titulo: e.target.value })} placeholder={'Sem título'}
@@ -231,8 +261,33 @@ export default function Sonho() {
         )}
 
         <label className="sr" htmlFor="relato">Relato do sonho</label>
-        <textarea id="relato" ref={relato} value={s.texto} onChange={(e) => mudar({ texto: e.target.value })} placeholder="O que você lembra do sonho…" rows={8}
+        <textarea id="relato" ref={relato} value={s.texto} onChange={(e) => mudar({ texto: e.target.value })} placeholder={anot ? 'O que aconteceu, o que veio da terapia, o que mudou…' : 'O que você lembra do sonho…'} rows={8}
           className="leitura sigilo" style={{ border: 0, padding: 0, resize: 'none', overflow: 'hidden', outline: 'none', width: '100%', maxWidth: 680, background: 'transparent', fontSize: 19, lineHeight: 1.75 }} />
+
+        {!anot && s.texto?.trim() && (
+          <button type="button" className="btn btn-tracejado" style={{ alignSelf: 'flex-start', fontSize: 13, minHeight: 34 }}
+            onMouseDown={(e) => e.preventDefault() /* mantém a seleção do relato */} onClick={separarEmAnotacao}
+            title="Selecione no relato a parte que não é sonho">Separar trecho selecionado em anotação</button>
+        )}
+
+        <section aria-labelledby="t-ligados" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+          <h2 id="t-ligados" className="rotulo">{anot ? 'Sonhos ligados' : 'Anotações ligadas'}</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            {ligados.map((x) => (
+              <span key={x.id} className={'ligado' + (ehAnotacao(x) ? ' anotacao' : '')}>
+                <Link to={'/app/sonho/' + x.id}>{rotuloDe(x)}</Link>
+                <button type="button" onClick={() => desligar(x)} aria-label={'Desligar ' + rotuloDe(x)}><Fechar size={12} /></button>
+              </span>
+            ))}
+            <select value="" onChange={(e) => ligar(sonhos.find((x) => x.id === e.target.value))} aria-label="Ligar a outro registro"
+              style={{ height: 32, maxWidth: 260, padding: '0 10px', border: '1.5px dashed var(--node)', borderRadius: 999, fontSize: 13, background: '#fff', color: 'var(--muted)' }}>
+              <option value="">{anot ? '+ ligar a um sonho' : '+ ligar a uma anotação ou sonho'}</option>
+              {sonhos.filter((x) => x.id !== s.id && !s.ligados?.includes(x.id))
+                .sort((x, y) => (ehAnotacao(y) !== anot) - (ehAnotacao(x) !== anot) || Math.abs(new Date(x.sonhado_em) - new Date(s.sonhado_em)) - Math.abs(new Date(y.sonhado_em) - new Date(s.sonhado_em)))
+                .slice(0, 60).map((x) => <option key={x.id} value={x.id}>{rotuloDe(x)}</option>)}
+            </select>
+          </div>
+        </section>
 
         <section aria-labelledby="t-temas" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

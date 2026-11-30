@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useEstado, useCorTema } from '../lib/estado.jsx';
 import { retratoDoTema } from '../lib/insights.js';
-import { STATUS, dataLonga } from '../lib/sonhos.js';
+import { ehAnotacao, STATUS, dataLonga } from '../lib/sonhos.js';
 
 // Como no sonho, mas com o ano: no relatório os sonhos atravessam anos.
 const dataComAno = (iso) => dataLonga(iso).replace(/ · /, ' de ' + new Date(iso).getFullYear() + ' · ');
@@ -139,7 +139,10 @@ function ImagensDoSonho({ imagens, urlImagem }) {
 }
 
 export default function Relatorio() {
-  const { sonhos, usuario, urlImagem, laboratorio, carregado } = useEstado();
+  const { sonhos: todos, usuario, urlImagem, laboratorio, carregado } = useEstado();
+  // As contas e a lista são só de sonhos; as anotações entram numa seção própria no fim.
+  const sonhos = useMemo(() => todos.filter((s) => !ehAnotacao(s)), [todos]);
+  const [comAnotacoes, setComAnotacoes] = useState(true);
   const estiloTema = useCorTema();
   const [params, setParams] = useSearchParams();
 
@@ -160,6 +163,13 @@ export default function Relatorio() {
   const doPeriodo = useMemo(() => (ano ? sonhos.filter((s) => new Date(s.sonhado_em).getFullYear() === ano) : sonhos), [sonhos, ano]);
   const r = useMemo(() => (tema ? retratoDoTema(doPeriodo, tema) : null), [doPeriodo, tema]);
   const lista = useMemo(() => doPeriodo.filter((s) => s.temas?.includes(tema)).sort((a, b) => a.sonhado_em.localeCompare(b.sonhado_em)), [doPeriodo, tema]);
+  const anotacoes = useMemo(() => {
+    if (!lista.length) return [];
+    const ids = new Set(lista.flatMap((x) => x.ligados || []));
+    const ini = lista[0].sonhado_em, fim = lista[lista.length - 1].sonhado_em;
+    return todos.filter((x) => ehAnotacao(x) && !x.apagado_em && (ids.has(x.id) || (x.sonhado_em >= ini && x.sonhado_em <= fim)))
+      .sort((a, b) => a.sonhado_em.localeCompare(b.sonhado_em));
+  }, [todos, lista]);
   const tempo = useMemo(() => {
     if (!lista.length) return null;
     const ini = ano ? new Date(ano, 0, 1) : new Date(lista[0].sonhado_em);
@@ -216,6 +226,7 @@ export default function Relatorio() {
           <label><input type="checkbox" checked={comRelatos} onChange={(e) => setComRelatos(e.target.checked)} /> Relatos</label>
           {comAmp && <label><input type="checkbox" checked={comAmps} onChange={(e) => setComAmps(e.target.checked)} /> Amplificações</label>}
           {comImagem && <label><input type="checkbox" checked={comImagens} onChange={(e) => setComImagens(e.target.checked)} /> Imagens</label>}
+          {anotacoes.length > 0 && <label><input type="checkbox" checked={comAnotacoes} onChange={(e) => setComAnotacoes(e.target.checked)} /> Anotações</label>}
         </div>
         <button type="button" className="btn btn-preto" style={{ marginLeft: 'auto' }} onClick={baixarPdf} disabled={!r}><Documento size={17} /> Baixar PDF</button>
         <p className="rel-dica">{n('O botão abre a janela de impressão: escolha “Salvar como PDF”. No celular, toque em compartilhar e salve em Arquivos.')}</p>
@@ -313,6 +324,22 @@ export default function Relatorio() {
               );
             })}
           </section>
+
+          {comAnotacoes && anotacoes.length > 0 && (
+            <section className="rel-sonhos">
+              <h2 className="rel-subtitulo">{anotacoes.length === 1 ? 'Uma anotação' : `${anotacoes.length} anotações`} do mesmo período</h2>
+              <p className="rel-nota" style={{ marginTop: 0 }}>{n('Registros que não são sonhos: acontecimentos, mudanças, algo da terapia. Entram as ligadas aos sonhos acima e as escritas entre o primeiro e o último deles.')}</p>
+              {anotacoes.map((s) => (
+                <article key={s.id} className="rel-sonho">
+                  <div className="rel-sonho-topo">
+                    <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{dataComAno(s.sonhado_em)} · anotação</span>
+                    {s.titulo?.trim() && <h3 className="sigilo">{s.titulo.trim()}</h3>}
+                  </div>
+                  {s.texto?.trim() && <div className="rel-relato sigilo">{s.texto.trim().split(/\n{2,}/).map((p, k) => <p key={k}>{n(p)}</p>)}</div>}
+                </article>
+              ))}
+            </section>
+          )}
 
           <footer className="rel-rodape"><Assinatura compacta /></footer>
         </article>

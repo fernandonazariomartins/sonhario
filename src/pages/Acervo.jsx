@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEstado, useCorTema } from '../lib/estado.jsx';
-import { STATUS, CORES, dataCurta, dataLonga, mesAno, duracao, contarTemas } from '../lib/sonhos.js';
+import { STATUS, CORES, ehAnotacao, dataCurta, dataLonga, mesAno, duracao, contarTemas } from '../lib/sonhos.js';
 import Janela from '../components/Janela.jsx';
 import { Mural, Lista, Tema, Titulo, Busca, Mic, Estrela, Fechar, Imagem, Mensagem, Calendario as IconeCalendario, Documento, Amplificar, Mais } from '../components/Icones.jsx';
 import { LinhaDoTempo, Calendario, contarPorAno, noPeriodo } from '../components/Tempo.jsx';
@@ -139,9 +139,9 @@ export function Nota({ s, comTemas = true, para, achado, coment }) {
   const c = CORES[s.cor] || CORES.branco;
   const termos = achado?.termos;
   return (
-    <Link to={para || '/app/sonho/' + s.id} className="nota" style={{ background: c.fundo }}>
+    <Link to={para || '/app/sonho/' + s.id} className={'nota' + (ehAnotacao(s) ? ' anotacao' : '')} style={{ background: c.fundo }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-        <span className="rotulo-forte" style={{ color: c.rotulo }}>{dataCurta(s.sonhado_em)}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="rotulo-forte" style={{ color: c.rotulo }}>{dataCurta(s.sonhado_em)}</span>{ehAnotacao(s) && <span className="selo-anotacao">anotação</span>}</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           {achado?.ocorrencias > 0 && <span className="contagem-achados" title="Vezes que a busca aparece neste sonho">{achado.ocorrencias}×</span>}
           <SinalComentarios r={rc} cor={c.rotulo} />
@@ -347,6 +347,10 @@ export default function Acervo() {
   // ?tema=X: só os sonhos com esse tema (é para onde vão as tags das Observações).
   const temaFiltro = params.get('tema') || '';
   const tirarTema = () => { const novo = new URLSearchParams(params); novo.delete('tema'); novo.delete('ano'); novo.delete('mes'); setParams(novo); };
+  // ?tipo=sonhos|anotacoes: separa os sonhos das anotações (o que não é sonho).
+  const tipoFiltro = params.get('tipo') || '';
+  const nAnotacoes = useMemo(() => sonhos.filter(ehAnotacao).length, [sonhos]);
+  const mudarTipo = (v) => { const novo = new URLSearchParams(params); if (v) novo.set('tipo', v); else novo.delete('tipo'); setParams(novo, { replace: true }); };
   const soSemTitulo = filtroUrl('sti');
   const setSoSemTitulo = (v) => ligarFiltro('sti', v);
   const semTitulo = useMemo(() => sonhos.filter((s) => !s.titulo?.trim()).length, [sonhos]);
@@ -368,6 +372,8 @@ export default function Acervo() {
     let totalOcorrencias = 0;
     const filtrados = sonhos.filter((s) => {
       if (temaFiltro && !s.temas?.includes(temaFiltro)) return false;
+      if (tipoFiltro === 'sonhos' && ehAnotacao(s)) return false;
+      if (tipoFiltro === 'anotacoes' && !ehAnotacao(s)) return false;
       if (vista !== 'temas' && soFavoritos && !s.favorito) return false;
       if (vista !== 'temas' && soAtencao && s.status !== 'dar_atencao') return false;
       if (vista !== 'temas' && soSemTitulo && s.titulo?.trim()) return false;
@@ -381,7 +387,7 @@ export default function Acervo() {
       return true;
     });
     return { filtrados, achados, totalOcorrencias };
-  }, [sonhos, consulta, soAtencao, soSemTitulo, soSemTema, soFavoritos, temaFiltro, vista]);
+  }, [sonhos, consulta, soAtencao, soSemTitulo, soSemTema, soFavoritos, temaFiltro, tipoFiltro, vista]);
 
   const comFiltro = !!busca.trim() || soAtencao || soSemTitulo || soSemTema || soFavoritos || !!temaFiltro;
 
@@ -478,6 +484,13 @@ export default function Acervo() {
           {vista === 'calendario' && filtrados.length > 0 && (
             <LinhaDoTempo contagem={contagem} ano={calAno} mes={calMes} aoEscolher={(a, m) => mudarMes(a, m || ultimoMes(a))} comMeses mesObrigatorio semTotal />
           )}
+          {vista !== 'temas' && nAnotacoes > 0 && (
+            <div role="group" aria-label="Sonhos e anotações" className="tipo-registro" style={{ alignSelf: 'center' }}>
+              {[['', 'todos'], ['sonhos', 'sonhos'], ['anotacoes', 'anotações · ' + nAnotacoes]].map(([k, r]) => (
+                <button key={k} type="button" aria-pressed={tipoFiltro === k} className={tipoFiltro === k ? 'ativo' : ''} onClick={() => { mudarTipo(k); voltarPrimeira(); }}>{r}</button>
+              ))}
+            </div>
+          )}
           {vista !== 'temas' && (semTitulo > 0 || semTema > 0 || nFavoritos > 0 || sonhos.some((x) => x.status === 'dar_atencao')) && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8, marginLeft: 'auto' }}>
               {nFavoritos > 0 && (
@@ -551,6 +564,7 @@ function ListaSonhos({ sonhos, achados }) {
                 <td style={{ padding: '12px 14px', whiteSpace: 'nowrap', color: 'var(--muted)', fontWeight: 600, fontSize: 13 }}>{new Date(s.sonhado_em).toLocaleDateString('pt-BR')}</td>
                 <td style={{ padding: '12px 14px' }}>
                   {s.favorito && <span style={{ color: '#C98A00', marginRight: 6, verticalAlign: '-2px', display: 'inline-flex' }} aria-label="Favorito"><Estrela size={15} cheia /></span>}
+                  {ehAnotacao(s) && <span className="selo-anotacao" style={{ marginRight: 6 }}>anotação</span>}
                   <Link to={'/app/sonho/' + s.id} className="sigilo" style={{ color: 'var(--ink)', fontWeight: 800, textDecoration: 'none' }}>{s.titulo?.trim() ? <Realce texto={s.titulo} termos={termos} viuvas={false} /> : <span style={{ color: 'var(--muted)', fontWeight: 600 }}>Sem título</span>}</Link>
                   {a?.ocorrencias > 0 && <span className="contagem-achados" style={{ marginLeft: 8 }}>{a.ocorrencias}×</span>}
                   {comentarios?.[s.id] && <span style={{ marginLeft: 8, verticalAlign: '1px' }}><SinalComentarios r={comentarios[s.id]} /></span>}

@@ -36,6 +36,8 @@ export function novoSonho(parcial = {}) {
     conclusoes: [],
     levar_sessao: false,
     favorito: false,
+    tipo: 'sonho', // 'sonho' | 'anotacao' (algo da vida ou da terapia, que não é sonho)
+    ligados: [], // ids de sonhos/anotações ligados a este
     audio: null, // { ref, duracao }
     ...parcial,
   };
@@ -114,3 +116,6 @@ export function diasRestantes(s) {
   const fim = new Date(s.apagado_em).getTime() + PRAZO_LIXEIRA;
   return Math.max(0, Math.ceil((fim - Date.now()) / (24 * 60 * 60 * 1000)));
 }
+
+// Anotação: registro que não é sonho (um acontecimento, algo da terapia, uma mudança).
+export const ehAnotacao = (s) => s?.tipo === 'anotacao';

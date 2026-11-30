@@ -22,6 +22,7 @@ export default function Captura() {
   const { salvar, salvarAudio, atualizar, avisar, usuario } = useEstado();
   const [texto, setTexto] = useState(() => localStorage.getItem(RASCUNHO) || '');
   const [titulo, setTitulo] = useState('');
+  const [tipo, setTipo] = useState('sonho'); // 'sonho' | 'anotacao'
   const [quando, setQuando] = useState(() => new Date().toISOString());
   const [dataMexida, setDataMexida] = useState(false);
   const [editandoData, setEditandoData] = useState(false);
@@ -37,7 +38,7 @@ export default function Captura() {
   const finalizando = useRef(false);
   // Refs para o "guardar sozinho" sempre enxergar o estado mais novo.
   const r = useRef({});
-  r.current = { texto, parcial, titulo, quando, dataMexida, gravando };
+  r.current = { texto, parcial, titulo, quando, dataMexida, gravando, tipo };
 
   useEffect(() => { localStorage.setItem(RASCUNHO, texto); }, [texto]);
   useEffect(() => {
@@ -87,7 +88,7 @@ export default function Captura() {
         sessao.current = null;
         setGravando(false);
       }
-      const { texto: t, parcial: p, titulo: tit, quando: q, dataMexida: mexida } = r.current;
+      const { texto: t, parcial: p, titulo: tit, quando: q, dataMexida: mexida, tipo: tp } = r.current;
       const relato = (t + (p ? ' ' + p : '')).trim();
       setParcial('');
 
@@ -97,14 +98,14 @@ export default function Captura() {
       if (!relato && !audio) { avisar('Escreva ou grave alguma coisa antes de guardar.'); return; }
 
       setSalvando(true);
-      const sonho = novoSonho({ texto: relato, titulo: tit.trim(), sonhado_em: mexida ? q : new Date().toISOString() });
+      const sonho = novoSonho({ tipo: tp, texto: relato, titulo: tit.trim(), sonhado_em: mexida ? q : new Date().toISOString() });
       if (audio) {
         try { sonho.audio = { ref: await salvarAudio(sonho.id, audio.blob), duracao: audio.duracao }; }
         catch (e) { avisar('O áudio não foi salvo: ' + e.message); }
       }
       const salvo = await salvar(sonho);
       localStorage.removeItem(RASCUNHO);
-      setTexto(''); setTitulo(''); setDataMexida(false); setEditandoData(false); setQuando(new Date().toISOString());
+      setTexto(''); setTitulo(''); setTipo('sonho'); setDataMexida(false); setEditandoData(false); setQuando(new Date().toISOString());
 
       // Sem transcrição ao vivo (iPhone, por exemplo): transcreve no servidor depois de guardar.
       const transcrever = audio && sonho.audio && !audio.transcreveu && transcricaoNoServidor && !!usuario && iaLigada();
@@ -129,7 +130,7 @@ export default function Captura() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {editandoData ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <label htmlFor="quando" className="rotulo">Quando sonhou</label>
+            <label htmlFor="quando" className="rotulo">{tipo === 'anotacao' ? 'Quando' : 'Quando sonhou'}</label>
             <input id="quando" type="datetime-local" value={paraCampoData(quando)} max={paraCampoData(new Date().toISOString())}
               onChange={(e) => { const iso = deCampoData(e.target.value); if (iso) { setQuando(iso); setDataMexida(true); } }}
               style={{ height: 40, padding: '0 10px', border: '1px solid var(--line-strong)', borderRadius: 10, fontSize: 15 }} />
@@ -140,7 +141,13 @@ export default function Captura() {
             <Calendario size={14} /> {dataLonga(quando)} <span className="data-mudar">mudar</span>
           </button>
         )}
-        <h1 className="titulo-m">O que você sonhou?</h1>
+        <h1 className="titulo-m">{tipo === 'anotacao' ? 'O que você quer anotar?' : 'O que você sonhou?'}</h1>
+        {/* Escolha discreta: quase sempre é sonho; anotação é para o que não é (vida, terapia, mudanças). */}
+        <div role="radiogroup" aria-label="Tipo de registro" className="tipo-registro">
+          {[['sonho', 'Sonho'], ['anotacao', 'Anotação']].map(([k, r]) => (
+            <button key={k} type="button" role="radio" aria-checked={tipo === k} className={tipo === k ? 'ativo' : ''} onClick={() => setTipo(k)}>{r}</button>
+          ))}
+        </div>
       </div>
 
       <label htmlFor="titulo-novo" className="sr">Título (opcional)</label>
@@ -148,7 +155,7 @@ export default function Captura() {
 
       <label htmlFor="sonho" className="sr">Texto do sonho</label>
       <textarea id="sonho" value={texto + (parcial ? (texto ? ' ' : '') + parcial : '')} onChange={(e) => { setTexto(e.target.value); setParcial(''); }}
-        placeholder={'Escreva do jeito que vier. Frase solta também vale.'} readOnly={gravando} className="campo-sonho" />
+        placeholder={tipo === 'anotacao' ? 'Algo da terapia, um acontecimento, uma mudança. Do jeito que vier.' : 'Escreva do jeito que vier. Frase solta também vale.'} readOnly={gravando} className="campo-sonho" />
 
       <button type="button" className={'gravador' + (gravando ? ' ativo' : '')} onClick={() => (gravando ? finalizar('manual') : gravar())} disabled={salvando}
         aria-label={gravando ? 'Parar e guardar o sonho' : 'Gravar o sonho'}>
@@ -187,14 +194,14 @@ function Guardado({ sonho, motivo, transcrevendo, outro }) {
     <div className="captura" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 18 }} role="status">
       <span className="selo-ok" aria-hidden="true"><Ok size={44} /></span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
-        <h1 className="titulo-m">Sonho guardado</h1>
+        <h1 className="titulo-m">{sonho.tipo === 'anotacao' ? 'Anotação guardada' : 'Sonho guardado'}</h1>
         <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: 'var(--muted)', maxWidth: 360 }}>{semViuvas(MOTIVOS[motivo] || MOTIVOS.manual)}</p>
         <span className="rotulo">{dataLonga(sonho.sonhado_em)}</span>
         {transcrevendo && <p style={{ margin: 0, fontSize: 14, color: 'var(--azul)', fontWeight: 700 }}>Transformando o áudio em texto…</p>}
       </div>
       <div style={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
         <Link className="btn btn-azul btn-grande" to="/app/acervo"><Mural size={18} /> Ir para o acervo</Link>
-        <button type="button" className="btn btn-linha btn-grande" onClick={outro}><Mais size={18} /> Registrar outro sonho</button>
+        <button type="button" className="btn btn-linha btn-grande" onClick={outro}><Mais size={18} /> Registrar outro</button>
         <Link className="btn btn-grande" style={{ color: 'var(--muted)' }} to={'/app/sonho/' + sonho.id}><Caneta size={16} /> Dar título e temas</Link>
       </div>
       <p style={{ margin: 0, fontSize: 13, color: 'var(--subtle)' }}>{semViuvas(usuario ? 'Pode fechar o app e voltar a dormir. O sonho ficou trancado, só seu.' : 'Pode fechar o app e voltar a dormir. O sonho fica neste aparelho, só seu.')}</p>

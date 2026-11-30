@@ -132,7 +132,8 @@ async function fechar(s, userId) {
   if (!(await podeTrancar())) return o;
   if (s._trancado) throw new Error('Este sonho não abriu neste aparelho; recarregue antes de mexer nele.');
   const k = await cofre.chaveParaSalvar(s.id);
-  o.cifrado = await cifrar({ titulo: s.titulo || '', texto: s.texto || '', temas: s.temas || [] }, k);
+  // tipo (sonho/anotação) e ligações vão dentro do trancado: não precisam de coluna no banco.
+  o.cifrado = await cifrar({ titulo: s.titulo || '', texto: s.texto || '', temas: s.temas || [], tipo: s.tipo || 'sonho', ligados: s.ligados || [] }, k);
   o.cifrado_amp = await cifrar(s.conclusoes || [], k);
   o.chave_dono = await cofre.embrulharParaMim(k);
   o.titulo = ''; o.texto = ''; o.temas = []; o.conclusoes = [];
@@ -150,7 +151,7 @@ export async function abrirSonho(row, chaveEmbrulhada = row.chave_dono) {
     if (!k) return { ...resto, _cifrado: true, _trancado: true };
     const p = await decifrar(cifrado, k);
     const conclusoes = cifrado_amp ? await decifrar(cifrado_amp, k) : [];
-    return { ...resto, titulo: p.titulo || '', texto: p.texto || '', temas: p.temas || [], conclusoes, _cifrado: true };
+    return { ...resto, titulo: p.titulo || '', texto: p.texto || '', temas: p.temas || [], tipo: p.tipo || 'sonho', ligados: p.ligados || [], conclusoes, _cifrado: true };
   } catch {
     return { ...resto, _cifrado: true, _trancado: true };
   }
