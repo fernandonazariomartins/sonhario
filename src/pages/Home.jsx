@@ -4,6 +4,7 @@ import BotaoInstalar from '../components/BotaoInstalar.jsx';
 import EscolherEntrada from '../components/EscolherEntrada.jsx';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useEstado, JA_ENTROU } from '../lib/estado.jsx';
+import { DEMO, sairDaDemo } from '../lib/demo.js';
 import Logo from '../components/Logo.jsx';
 import Assinatura from '../components/Assinatura.jsx';
 import { Mic, Voltar, Avancar, Ok, Mensagem, Compartilhar, Cadeado, Pessoas, Play, Pausa } from '../components/Icones.jsx';
@@ -49,13 +50,19 @@ export default function Home() {
   const [escolha, setEscolha] = useState(false); // janela "Entrar com Google / Fazer o tour antes"
   const { pronto, usuario, temLogin, entrar } = useEstado();
   const { state } = useLocation();
-  // Já logado e chegando pelo endereço do site: vai direto para o app.
-  if (pronto && usuario && !state?.ficar) return <Navigate to="/app" replace />;
+  // "ficar" é lido só na chegada: os links de seção (#ao-acordar…) trocam o endereço e
+  // apagavam o state, mandando quem estava logado para a tela de registro.
+  const [ficar] = useState(() => !!state?.ficar);
+  // Já logado e chegando pelo endereço do site: vai direto para o app (na demonstração, não).
+  if (pronto && usuario && !ficar && !DEMO) return <Navigate to="/app" replace />;
   // Sem login: quem nunca entrou neste aparelho escolhe entre entrar ou fazer o tour antes;
   // quem já entrou vai direto para o Google (na demo, sem login, abrem o app).
   const jaEntrou = (() => { try { return localStorage.getItem(JA_ENTROU) === '1'; } catch { return false; } })();
   const aoTocarEntrar = () => (jaEntrou ? entrar() : setEscolha(true));
-  const Entrar = ({ children, ...p }) => (temLogin && !usuario
+  // Na demonstração, "Abrir o app"/"Entrar" sai dela e abre o app de verdade, com a conta da pessoa.
+  const Entrar = ({ children, ...p }) => (DEMO
+    ? <button type="button" onClick={() => sairDaDemo('/app')} {...p}>{children}</button>
+    : temLogin && !usuario
     ? <button type="button" onClick={aoTocarEntrar} {...p}>{children}</button>
     : <Link to="/app" {...p}>{children}</Link>);
   return (
@@ -70,7 +77,7 @@ export default function Home() {
             <a href="/demo">Ver por dentro</a>
           </nav>
           <div className="h-topo-acoes">
-            <Entrar className="h-link-topo">{usuario ? 'Abrir o app' : 'Entrar'}</Entrar>
+            <Entrar className="h-link-topo">{usuario || DEMO ? 'Abrir o app' : 'Entrar'}</Entrar>
             <BotaoInstalar style={{ minHeight: 40 }} />
           </div>
         </div>
@@ -167,7 +174,7 @@ export default function Home() {
             <div className="h-fecho-col"><strong>Antes de criar conta</strong><span>{n('Veja o app por dentro, com sonhos de exemplo.')}</span><a href="/demo" className="btn" style={{ background: 'transparent', color: '#fff', border: '1px solid #5B6570' }}>Ver a demonstração</a></div>
           </div>
           <p style={{ margin: '28px 0 0', textAlign: 'center', fontSize: 14, color: '#C9D0D7' }}>{n('Já anota seus sonhos em outro lugar? Traga do Notion, do Google Keep ou de arquivos de texto.')}</p>
-          <p style={{ margin: '12px 0 0', textAlign: 'center', fontSize: 13.5, color: '#C9D0D7', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Cadeado size={14} /> {n('Seus sonhos ficam trancados com uma frase-senha. Há também um nível avançado de criptografia.')}</p>
+          <p style={{ margin: '12px 0 0', textAlign: 'center', fontSize: 13.5, color: '#C9D0D7', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Cadeado size={14} /> {n('Seus sonhos ficam trancados. Há também um nível avançado de criptografia.')}</p>
         </div>
       </section>
 

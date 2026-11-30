@@ -47,7 +47,8 @@ function CampoSenha({ id, rotulo, valor, mudar, auto = 'new-password', foco = fa
 // Valida duas digitações da frase-senha nova. Devolve a mensagem de erro, ou ''.
 const conferir = (a, b) => (a.trim().length < MINIMO ? `Use pelo menos ${MINIMO} caracteres. Uma frase com 4 palavras é fácil de lembrar e difícil de adivinhar.` : a !== b ? 'As duas frases não estão iguais.' : '');
 
-const TEXTO_BASICO = 'Se esquecer a frase-senha, é só entrar com o Google e criar outra.';
+const TEXTO_BASICO = 'Não precisa de frase-senha: basta entrar com o Google, em qualquer aparelho.';
+const TEXTO_AVANCADO_CURTO = 'Para quem quer mais: uma frase-senha só sua, pedida uma vez em cada aparelho, e um código de recuperação.';
 const TEXTO_AVANCADO = 'Você recebe um código de recuperação e é a única pessoa que o guarda. Se perder a frase-senha e o código, ninguém consegue recuperar os sonhos.';
 
 // Básica vem marcada; a avançada aparece só como opção, para quem quiser.
@@ -249,40 +250,45 @@ export function JanelaCriptografia({ aoFechar, aoTrocarFrase }) {
   const { nivel, irParaAvancado, irParaBasico, avisar } = useEstado();
   const [passo, setPasso] = useState(''); // '' | 'avancado' | 'basico'
   const [senha, setSenha] = useState('');
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   async function mudar(e) {
     e?.preventDefault();
+    if (passo === 'avancado') { const p = conferir(a, b); if (p) { setErro(p); return; } }
     setOcupado(true); setErro('');
     try {
-      if (passo === 'avancado') { await irParaAvancado(); aoFechar(); }
+      if (passo === 'avancado') { await irParaAvancado(a); aoFechar(); }
       else { await irParaBasico(senha); avisar('Nível básico ativado'); aoFechar(); }
     } catch (er) { setErro(er.message); setOcupado(false); }
   }
   return (
     <Janela titulo="Criptografia" aoFechar={aoFechar}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 8 }}>
-        <p style={{ margin: 0, lineHeight: 1.6 }}>{n(`Seus sonhos ficam trancados com a sua frase-senha. Nível atual: ${nivel === 'avancado' ? 'avançado' : 'básico'}.`)}</p>
-        <p style={{ margin: 0, lineHeight: 1.6, color: 'var(--muted)' }}>{n(nivel === 'avancado' ? TEXTO_AVANCADO : TEXTO_BASICO)}</p>
+        <p style={{ margin: 0, lineHeight: 1.6 }}>{n(`Seus sonhos ficam trancados. Nível atual: ${nivel === 'avancado' ? 'avançado' : 'básico'}.`)}</p>
+        <p style={{ margin: 0, lineHeight: 1.6, color: 'var(--muted)' }}>{n(nivel === 'avancado' ? TEXTO_AVANCADO : TEXTO_BASICO + ' ' + TEXTO_AVANCADO_CURTO)}</p>
         {!passo && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-linha" onClick={() => setPasso(nivel === 'avancado' ? 'basico' : 'avancado')}><Cadeado size={16} /> {nivel === 'avancado' ? 'Voltar para o básico' : 'Usar o nível avançado'}</button>
-            <button type="button" className="btn btn-linha" onClick={aoTrocarFrase}>Trocar a frase-senha</button>
+            {nivel === 'avancado' && <button type="button" className="btn btn-linha" onClick={aoTrocarFrase}>Trocar a frase-senha</button>}
           </div>
         )}
         {passo === 'avancado' && (
-          <>
-            <div className="aviso">{n('No avançado, você recebe agora um código de recuperação e passa a ser a única pessoa que o guarda. Se perder a frase-senha e o código, ninguém consegue recuperar os sonhos.')}</div>
+          <form onSubmit={mudar} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="aviso">{n('No avançado, você cria uma frase-senha e recebe um código de recuperação, e passa a ser a única pessoa que guarda os dois. Se perder a frase-senha e o código, ninguém consegue recuperar os sonhos.')}</div>
+            <CampoSenha id="av-1" rotulo="Frase-senha" valor={a} mudar={setA} foco />
+            <CampoSenha id="av-2" rotulo="Repita a frase-senha" valor={b} mudar={setB} />
             {erro && <div className="aviso">{n(erro)}</div>}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-preto" disabled={ocupado} onClick={mudar}>{ocupado ? 'Mudando…' : 'Usar o avançado e ver o código'}</button>
+              <button type="submit" className="btn btn-preto" disabled={ocupado}>{ocupado ? 'Mudando…' : 'Usar o avançado e ver o código'}</button>
               <button type="button" className="btn btn-linha" disabled={ocupado} onClick={() => setPasso('')}>Cancelar</button>
             </div>
-          </>
+          </form>
         )}
         {passo === 'basico' && (
           <form onSubmit={mudar} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <p style={{ margin: 0, lineHeight: 1.6 }}>{n('No básico, se esquecer a frase-senha, é só entrar com o Google e criar outra. Confirme a frase-senha atual:')}</p>
+            <p style={{ margin: 0, lineHeight: 1.6 }}>{n('No básico, não é preciso frase-senha: basta entrar com o Google. Para confirmar, digite a frase-senha atual:')}</p>
             <CampoSenha id="nivel-senha" rotulo="Frase-senha" valor={senha} mudar={setSenha} auto="current-password" foco />
             {erro && <div className="aviso">{n(erro)}</div>}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -327,7 +333,7 @@ export function TrancarAcervo({ aoFechar }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 8 }}>
         {!resultado && (
           <>
-            <p style={{ margin: 0, lineHeight: 1.6 }}>{n(`${abertosNoBanco === 1 ? '1 sonho foi guardado' : abertosNoBanco + ' sonhos foram guardados'} antes da frase-senha e ainda ${abertosNoBanco === 1 ? 'está aberto' : 'estão abertos'} no banco. Trancar leva junto os áudios e as imagens.`)}</p>
+            <p style={{ margin: 0, lineHeight: 1.6 }}>{n(`${abertosNoBanco === 1 ? '1 sonho foi guardado' : abertosNoBanco + ' sonhos foram guardados'} antes da criptografia e ainda ${abertosNoBanco === 1 ? 'está aberto' : 'estão abertos'} no banco. Trancar leva junto os áudios e as imagens.`)}</p>
             <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 10, lineHeight: 1.5 }}>
               <li>
                 {n('Baixe uma cópia de segurança, só para o caso de algo dar errado no meio do caminho. Ela fica no seu aparelho, aberta: guarde num lugar seu.')}

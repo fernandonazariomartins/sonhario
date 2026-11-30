@@ -8,7 +8,7 @@ import { CORES, dataCurta } from '../lib/sonhos.js';
 import { casar } from '../lib/busca.js';
 import { semViuvas } from '../lib/tipografia.js';
 import { useNotasTema, ehProcesso, amplificarProcesso, editarNotaTema, apagarNotaTema } from '../lib/notasTema.js';
-import { MuralEmLinhas } from '../pages/Acervo.jsx';
+import { MuralEmLinhas, ChipTema } from '../pages/Acervo.jsx';
 import Realce from './Realce.jsx';
 import { Cadeado, Mais } from './Icones.jsx';
 
@@ -97,7 +97,7 @@ function CartaoSonho({ it, termos }) {
       <div className="amp-origem" style={{ color: c.rotulo }}>
         <span style={{ fontSize: 11.5 }}>do sonho de {dataCurta(s.sonhado_em)}</span>
         <h3><Realce texto={s.titulo?.trim() || 'Sem título'} termos={termos} /></h3>
-        {s.temas?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{s.temas.slice(0, 4).map((t) => <span key={t} className="chip" style={{ ...estiloTema(t), height: 22, fontSize: 11.5 }}>{t}</span>)}{s.temas.length > 4 && <span style={{ fontSize: 11.5, alignSelf: 'center' }}>+{s.temas.length - 4}</span>}</div>}
+        {s.temas?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{s.temas.slice(0, 4).map((t) => <ChipTema key={t} t={t} style={{ ...estiloTema(t), height: 22, fontSize: 11.5 }} />)}{s.temas.length > 4 && <span style={{ fontSize: 11.5, alignSelf: 'center' }}>+{s.temas.length - 4}</span>}</div>}
       </div>
     </Link>
   );

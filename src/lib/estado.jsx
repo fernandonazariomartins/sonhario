@@ -252,7 +252,7 @@ export function EstadoProvider({ children }) {
   const recuperarCofre = useCallback(async (codigo, nova) => { await cofreLib.recuperar(codigo, nova); setCofre('aberto'); }, [setCofre]);
   const trocarSenha = useCallback((atual, nova) => cofreLib.trocarSenha(atual, nova), []);
   const recuperarBasico = useCallback(async (nova) => { await cofreLib.recuperarBasico(nova); setCofre('aberto'); }, [setCofre]);
-  const irParaAvancado = useCallback(async () => { const codigo = await cofreLib.irParaAvancado(); setNivel('avancado'); setCodigoRecuperacao(codigo); }, []);
+  const irParaAvancado = useCallback(async (senha) => { const codigo = await cofreLib.irParaAvancado(senha); setNivel('avancado'); setCodigoRecuperacao(codigo); }, []);
   const irParaBasico = useCallback(async (senha) => { await cofreLib.irParaBasico(senha); setNivel('basico'); }, []);
   // Tranca o que ainda está aberto no banco (sonhos de antes da frase-senha).
   const trancarAcervo = useCallback(async (aoAvancar) => {

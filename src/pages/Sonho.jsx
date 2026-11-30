@@ -241,7 +241,7 @@ export default function Sonho() {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             {s.temas.map((t) => (
-              <span key={t} className="sigilo-tag" style={{ ...estiloTema(t), height: 30, padding: '0 2px 0 10px', borderRadius: 6, fontSize: 13.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 2 }}>{t}
+              <span key={t} className="sigilo-tag" style={{ ...estiloTema(t), height: 30, padding: '0 2px 0 10px', borderRadius: 6, fontSize: 13.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 2 }}><Link to={'/app/acervo?tema=' + encodeURIComponent(t)} title={'Ver os sonhos com ' + t} style={{ color: 'inherit', textDecoration: 'none' }}>{t}</Link>
                 <button type="button" onClick={() => mudar({ temas: s.temas.filter((x) => x !== t) }, true)} aria-label={'Tirar o tema ' + t} style={{ width: 28, height: 28, border: 0, background: 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'inherit', opacity: 0.6 }}><Fechar size={12} /></button>
               </span>
             ))}

@@ -9,6 +9,8 @@ const FLAG = 'sonhario:demo';
 export const DEMO = (() => {
   try {
     if (/^\/demo\/?$/.test(location.pathname)) { sessionStorage.setItem(FLAG, '1'); return true; }
+    // Quem abre o site pela página inicial (digitando o endereço, pelo atalho) sai da demonstração.
+    if (location.pathname === '/') { sessionStorage.removeItem(FLAG); return false; }
     return sessionStorage.getItem(FLAG) === '1';
   } catch { return false; }
 })();

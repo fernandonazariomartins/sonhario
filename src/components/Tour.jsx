@@ -70,7 +70,7 @@ function passos(quem, exemplos) {
       : 'Você escolhe o que mostrar, um sonho por vez, para o terapeuta ou para amigos. Quem recebe pode comentar.', visual: <Simbolo icone={<Mensagem size={28} />} /> },
   ];
   if (quem === 'terapeuta') lista.push({ titulo: 'A aba Pacientes', texto: 'Cada paciente aparece com quantos sonhos mostrou e quantos são para a próxima sessão. Você também pode registrar os seus próprios sonhos.', visual: <Simbolo icone={<Pessoas size={28} />} /> });
-  lista.push({ titulo: 'Trancado com a sua frase-senha', texto: 'Os sonhos saem do aparelho trancados. Nem nós conseguimos ler.', visual: <Simbolo icone={<Cadeado size={28} />} /> });
+  lista.push({ titulo: 'Sonhos trancados', texto: 'Os sonhos saem do aparelho trancados. Há também um nível avançado de criptografia.', visual: <Simbolo icone={<Cadeado size={28} />} /> });
   return lista;
 }
 

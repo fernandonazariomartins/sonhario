@@ -20,6 +20,68 @@ export function Status({ s, cor }) {
   return <span className="status" style={{ color: cor }}><span className="ponto" style={{ background: st.cor }} />{st.rotulo}</span>;
 }
 
+// Tema clicável em qualquer lugar: abre a página com os sonhos desse tema.
+// Fica dentro de cards que já são links, então não deixa o clique abrir o sonho.
+export function ChipTema({ t, style, children }) {
+  const navegar = useNavigate();
+  const ir = (e) => { e.preventDefault(); e.stopPropagation(); navegar('/app/acervo?tema=' + encodeURIComponent(t)); };
+  return (
+    <span role="link" tabIndex={0} className="chip chip-link" style={style} title={'Ver os sonhos com ' + t}
+      onClick={ir} onKeyDown={(e) => { if (e.key === 'Enter') ir(e); }}>{children || t}</span>
+  );
+}
+
+const parar = (e) => { e.preventDefault(); e.stopPropagation(); };
+
+// No card: um "+" discreto para pôr um tema sem abrir o sonho.
+function MaisTema({ s }) {
+  const { salvar, sonhos } = useEstado();
+  const [aberto, setAberto] = useState(false);
+  const [nome, setNome] = useState('');
+  const pronto = () => {
+    const t = nome.trim();
+    if (t && !s.temas?.includes(t)) salvar({ ...s, temas: [...(s.temas || []), t] });
+    setNome(''); setAberto(false);
+  };
+  if (!aberto) return <button type="button" className="mais-tema" aria-label="Pôr um tema" title="Pôr um tema" onClick={(e) => { parar(e); setAberto(true); }}>+</button>;
+  return (
+    <span onClick={parar} style={{ display: 'inline-flex' }}>
+      <input autoFocus className="mais-tema-campo" value={nome} onChange={(e) => setNome(e.target.value)} list="temas-card" placeholder="tema"
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); pronto(); } if (e.key === 'Escape') { setNome(''); setAberto(false); } }}
+        onBlur={pronto} aria-label="Novo tema" />
+      <datalist id="temas-card">{contarTemas(sonhos).slice(0, 200).map((t) => <option key={t.nome} value={t.nome} />)}</datalist>
+    </span>
+  );
+}
+
+// Status que muda ali mesmo, num menu pequeno.
+export function StatusEditavel({ s, cor }) {
+  const { salvar } = useEstado();
+  const [aberto, setAberto] = useState(false);
+  useEffect(() => {
+    if (!aberto) return;
+    const fechar = () => setAberto(false);
+    addEventListener('click', fechar);
+    return () => removeEventListener('click', fechar);
+  }, [aberto]);
+  return (
+    <span style={{ position: 'relative', alignSelf: 'flex-start' }}>
+      <button type="button" className="status-botao" aria-haspopup="true" aria-expanded={aberto} title="Mudar o status"
+        onClick={(e) => { parar(e); setAberto(!aberto); }}><Status s={s.status} cor={cor} /></button>
+      {aberto && (
+        <span role="menu" className="status-menu" onClick={parar}>
+          {Object.entries(STATUS).map(([k, v]) => (
+            <button key={k} type="button" role="menuitemradio" aria-checked={s.status === k}
+              onClick={(e) => { parar(e); setAberto(false); if (s.status !== k) salvar({ ...s, status: k }); }}>
+              <span className="ponto" style={{ background: v.cor }} />{v.rotulo}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 // Mural em colunas, mas lido por linhas: o mais recente fica no topo à esquerda,
 // o segundo ao lado, e assim por diante (no column-width do CSS a ordem descia coluna abaixo).
 export function MuralEmLinhas({ children, largura = 250, vao = 16 }) {
@@ -92,8 +154,11 @@ export function Nota({ s, comTemas = true, para, achado, coment }) {
       {achado?.trecho
         ? <p>{achado.onde === 'amplificacoes' && <span className="rotulo-forte" style={{ display: 'block', color: c.rotulo, fontFamily: 'var(--sans, inherit)', fontStyle: 'normal' }}>Nas amplificações</span>}<Realce texto={achado.trecho} termos={termos} /></p>
         : s.texto ? <p><Realce texto={s.texto} termos={termos} /></p> : !s.titulo?.trim() && <p style={{ color: c.rotulo, fontStyle: 'italic' }}>{s.audio ? 'Só o áudio' : (s.imagens || []).length ? 'Só a imagem' : 'Sem título'}</p>}
-      {comTemas && s.temas?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{s.temas.map((t) => <span key={t} className="chip" style={estiloTema(t)}><Realce texto={t} termos={termos} viuvas={false} /></span>)}</div>}
-      <Status s={s.status} cor={c.rotulo} />
+      {comTemas && (s.temas?.length > 0 || !para) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        {(s.temas || []).map((t) => para ? <span key={t} className="chip" style={estiloTema(t)}>{t}</span> : <ChipTema key={t} t={t} style={estiloTema(t)}><Realce texto={t} termos={termos} viuvas={false} /></ChipTema>)}
+        {!para && <MaisTema s={s} />}
+      </div>}
+      {para ? <Status s={s.status} cor={c.rotulo} /> : <StatusEditavel s={s} cor={c.rotulo} />}
     </Link>
   );
 }
@@ -482,7 +547,7 @@ function ListaSonhos({ sonhos, achados }) {
             const termos = a?.termos;
             return [
               cab && <tr key={'m' + m}><td colSpan={5} className="rotulo" style={{ padding: '16px 14px 8px' }}>{m}</td></tr>,
-              <tr key={s.id} className="linha-clicavel" onClick={(e) => { if (!e.target.closest('a')) navegar('/app/sonho/' + s.id); }} style={{ borderBottom: '1px solid var(--line)' }}>
+              <tr key={s.id} className="linha-clicavel" onClick={(e) => { if (!e.target.closest('a, button, input, [role=link], [role=menu]')) navegar('/app/sonho/' + s.id); }} style={{ borderBottom: '1px solid var(--line)' }}>
                 <td style={{ padding: '12px 14px', whiteSpace: 'nowrap', color: 'var(--muted)', fontWeight: 600, fontSize: 13 }}>{new Date(s.sonhado_em).toLocaleDateString('pt-BR')}</td>
                 <td style={{ padding: '12px 14px' }}>
                   {s.favorito && <span style={{ color: '#C98A00', marginRight: 6, verticalAlign: '-2px', display: 'inline-flex' }} aria-label="Favorito"><Estrela size={15} cheia /></span>}
@@ -494,8 +559,8 @@ function ListaSonhos({ sonhos, achados }) {
                     <Realce texto={a?.trecho || s.texto} termos={termos} viuvas={false} />
                   </div>}
                 </td>
-                <td style={{ padding: '12px 14px' }}><div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 260 }}>{(s.temas || []).map((t) => <span key={t} className="chip" style={estiloTema(t)}><Realce texto={t} termos={termos} viuvas={false} /></span>)}</div></td>
-                <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}><Status s={s.status} cor="var(--ink)" /></td>
+                <td style={{ padding: '12px 14px' }}><div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 260 }}>{(s.temas || []).map((t) => <ChipTema key={t} t={t} style={estiloTema(t)}><Realce texto={t} termos={termos} viuvas={false} /></ChipTema>)}<MaisTema s={s} /></div></td>
+                <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}><StatusEditavel s={s} cor="var(--ink)" /></td>
                 <td style={{ padding: '12px 14px', color: 'var(--muted)', fontSize: 13 }}>{s.audio ? duracao(s.audio.duracao) : '—'}</td>
               </tr>,
             ];

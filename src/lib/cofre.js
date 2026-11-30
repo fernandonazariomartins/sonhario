@@ -70,12 +70,27 @@ async function lerCofre(usuario) {
   // Banco ainda sem a coluna "modo" (bloco 15): lê como avançada, que é como funcionava.
   if (error && /modo/.test(error.message || '')) ({ data, error } = await supabase.from('chaves').select('publica').eq('user_id', usuario.id).maybeSingle());
   if (error) { if (semTabela(error) || error.code === '42P01' || error.code === 'PGRST205') return 'indisponivel'; throw error; }
-  if (!data) return 'sem-chaves';
+  // Conta nova: cria as chaves no nível básico, sem pedir frase-senha.
+  if (!data) {
+    try { await criarCofre(usuario, '', 'basico'); return 'aberto'; } catch { return 'sem-chaves'; }
+  }
   modo = data.modo || 'avancado';
   publica = await importarPublica(data.publica);
   const guardada = await lerDoAparelho(usuario.id);
   if (guardada) { privada = guardada; return 'aberto'; }
+  // Básico: abre sozinho com o código que o servidor guarda. Só o avançado pede a frase-senha.
+  if (modo === 'basico') {
+    try { await abrirPeloServidor(); return 'aberto'; } catch { /* sem servidor: pede a frase-senha, se houver */ }
+  }
   return 'trancado';
+}
+
+async function abrirPeloServidor() {
+  const { codigo } = await servidorRecuperacao('pegar');
+  const s = normalizarCodigo(codigo);
+  const k = await abrirPrivada(await pacote('privada_recuperacao'), s, false);
+  privada = k;
+  await guardarNoAparelho(dono, k);
 }
 
 function limparMemoria() {
@@ -100,13 +115,13 @@ async function servidorRecuperacao(acao, codigo) {
   return data;
 }
 
-// Primeira vez: cria o par, tranca a privada com a frase-senha e com um código de recuperação.
+// Primeira vez: cria o par (no básico sem frase-senha, a parte da senha usa o próprio código), tranca a privada com a frase-senha e com um código de recuperação.
 // Básica: o código fica guardado pelo servidor e a função devolve ''.
 // Avançada: devolve o código, que a pessoa precisa guardar.
 export async function criarCofre(usuario, senha, nivel = 'basico') {
-  const s = normalizarSenha(senha);
   const par = await criarPar();
   const codigo = novoCodigoRecuperacao();
+  const s = normalizarSenha(senha) || normalizarCodigo(codigo);
   if (nivel === 'basico') await servidorRecuperacao('guardar', codigo);
   const linha = {
     modo: nivel,
@@ -156,9 +171,13 @@ export async function recuperarBasico(novaSenha) {
   await recuperar(codigo, novaSenha);
 }
 
-// Configurações: passar para a avançada. Devolve o código para a pessoa guardar; o servidor apaga a cópia.
-export async function irParaAvancado() {
+// Configurações: passar para a avançada, criando a frase-senha. Devolve o código para a pessoa guardar; o servidor apaga a cópia.
+export async function irParaAvancado(novaSenha) {
   const { codigo } = await servidorRecuperacao('pegar');
+  if (novaSenha) {
+    const k = await abrirPrivada(await pacote('privada_recuperacao'), normalizarCodigo(codigo), true);
+    await gravarNovaSenha(k, normalizarSenha(novaSenha));
+  }
   const { error } = await supabase.from('chaves').update({ modo: 'avancado', atualizado_em: new Date().toISOString() }).eq('user_id', dono);
   if (error) throw error;
   modo = 'avancado';
