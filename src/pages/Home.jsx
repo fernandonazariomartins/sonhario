@@ -1,8 +1,9 @@
 import { Fragment, useState } from 'react';
 import Contribuir from '../components/Contribuir.jsx';
 import BotaoInstalar from '../components/BotaoInstalar.jsx';
+import EscolherEntrada from '../components/EscolherEntrada.jsx';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { useEstado } from '../lib/estado.jsx';
+import { useEstado, JA_ENTROU } from '../lib/estado.jsx';
 import Logo from '../components/Logo.jsx';
 import Assinatura from '../components/Assinatura.jsx';
 import { Mic, Voltar, Avancar, Ok, Mensagem, Compartilhar, Cadeado, Pessoas, Play, Pausa } from '../components/Icones.jsx';
@@ -45,13 +46,17 @@ const OkLista = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none
 export default function Home() {
   const [livro, setLivro] = useState(0);
   const [ideia, setIdeia] = useState(false);
+  const [escolha, setEscolha] = useState(false); // janela "Entrar com Google / Fazer o tour antes"
   const { pronto, usuario, temLogin, entrar } = useEstado();
   const { state } = useLocation();
   // Já logado e chegando pelo endereço do site: vai direto para o app.
   if (pronto && usuario && !state?.ficar) return <Navigate to="/app" replace />;
-  // Sem login: os botões de entrar chamam o Google direto (na demo, sem login, abrem o app).
+  // Sem login: quem nunca entrou neste aparelho escolhe entre entrar ou fazer o tour antes;
+  // quem já entrou vai direto para o Google (na demo, sem login, abrem o app).
+  const jaEntrou = (() => { try { return localStorage.getItem(JA_ENTROU) === '1'; } catch { return false; } })();
+  const aoTocarEntrar = () => (jaEntrou ? entrar() : setEscolha(true));
   const Entrar = ({ children, ...p }) => (temLogin && !usuario
-    ? <button type="button" onClick={entrar} {...p}>{children}</button>
+    ? <button type="button" onClick={aoTocarEntrar} {...p}>{children}</button>
     : <Link to="/app" {...p}>{children}</Link>);
   return (
     <div className="home">
@@ -62,6 +67,7 @@ export default function Home() {
             <a href="#ao-acordar">Como funciona</a>
             <a href="#terapeutas">Para quem atende</a>
             <a href="#pratica">A prática</a>
+            <a href="/demo">Ver por dentro</a>
           </nav>
           <div className="h-topo-acoes">
             <Entrar className="h-link-topo">{usuario ? 'Abrir o app' : 'Entrar'}</Entrar>
@@ -292,6 +298,7 @@ export default function Home() {
         </div>
       </footer>
       {ideia && <Contribuir aoFechar={() => setIdeia(false)} />}
+      {escolha && <EscolherEntrada aoFechar={() => setEscolha(false)} aoEntrar={() => { setEscolha(false); entrar(); }} />}
     </div>
   );
 }

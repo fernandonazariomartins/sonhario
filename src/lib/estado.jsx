@@ -16,6 +16,7 @@ import { lerLaboratorio, lerNoAparelho, definirLaboratorio } from './laboratorio
 const Ctx = createContext(null);
 const PULOU = 'sonhario:sem-conta';
 const SEM_EXEMPLOS = 'sonhario:sem-exemplos';
+export const JA_ENTROU = 'sonhario:ja-entrou';
 
 const vencido = (s) => s.apagado_em && Date.now() - new Date(s.apagado_em).getTime() > PRAZO;
 const semColuna = (e) => /apagado_em/.test(e?.message || '');
@@ -44,6 +45,8 @@ export function EstadoProvider({ children }) {
   const usuario = sessao?.user || null;
   const loja = useMemo(() => (usuario ? remoto(usuario.id) : local), [usuario]);
   const uid = usuario?.id || null;
+  // Marca que este aparelho já entrou uma vez: na home, o "Entrar" deixa de oferecer o tour.
+  useEffect(() => { if (uid && !DEMO) { try { localStorage.setItem(JA_ENTROU, '1'); } catch { /* sem armazenamento */ } } }, [uid]);
 
   // Cofre: 'carregando' | 'indisponivel' | 'sem-chaves' | 'trancado' | 'aberto' | 'erro' (veja cofre.js).
   // O estado vale só para a conta em que foi lido: logo depois de entrar, ainda é 'carregando'
