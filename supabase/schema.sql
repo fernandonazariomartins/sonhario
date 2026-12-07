@@ -919,3 +919,54 @@ create policy "notas_tema: só a dona" on public.notas_tema
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+-- 19. Painel do administrador ---------------------------------------------------
+-- Números gerais do Sonhário (/app/painel), só para a conta do administrador.
+-- Devolve apenas contagens: nenhum nome, e-mail ou conteúdo de sonho sai daqui.
+-- Os registros trancados não dizem se são sonho ou anotação, então contam juntos.
+-- Pode rodar de novo.
+create or replace function public.painel_admin()
+returns jsonb language plpgsql stable security definer set search_path = public, auth as $$
+declare
+  eu text := (select lower(email) from auth.users where id = auth.uid());
+  agora timestamptz := now();
+  hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+begin
+  if eu is distinct from 'fernandonazariomartins@gmail.com' then
+    raise exception 'sem acesso' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'gerado_em', agora,
+    'contas', (select count(*) from auth.users),
+    'contas_7d', (select count(*) from auth.users where created_at > agora - interval '7 days'),
+    'contas_30d', (select count(*) from auth.users where created_at > agora - interval '30 days'),
+    'entraram_7d', (select count(*) from auth.users where last_sign_in_at > agora - interval '7 days'),
+    'entraram_30d', (select count(*) from auth.users where last_sign_in_at > agora - interval '30 days'),
+    'com_registro', (select count(distinct user_id) from sonhos where apagado_em is null),
+    'registraram_7d', (select count(distinct user_id) from sonhos where criado_em > agora - interval '7 days'),
+    'registraram_30d', (select count(distinct user_id) from sonhos where criado_em > agora - interval '30 days'),
+    'registros', (select count(*) from sonhos where apagado_em is null),
+    'na_lixeira', (select count(*) from sonhos where apagado_em is not null),
+    'registros_hoje', (select count(*) from sonhos where (criado_em at time zone 'America/Sao_Paulo')::date = hoje),
+    'registros_7d', (select count(*) from sonhos where criado_em > agora - interval '7 days'),
+    'registros_30d', (select count(*) from sonhos where criado_em > agora - interval '30 days'),
+    'com_audio', (select count(*) from sonhos where apagado_em is null and audio is not null),
+    'compartilhados', (select count(*) from sonhos where apagado_em is null and cardinality(compartilhado_com) > 0),
+    'frase_senha', (select count(*) from chaves),
+    'atendem', (select count(*) from perfis where atende),
+    'lembretes', (select count(distinct user_id) from lembretes where ativo),
+    'faixas', (select jsonb_build_object(
+        'zero', (select count(*) from auth.users u where not exists (select 1 from sonhos s where s.user_id = u.id and s.apagado_em is null)),
+        'ate9', count(*) filter (where n between 1 and 9),
+        'ate49', count(*) filter (where n between 10 and 49),
+        'ate199', count(*) filter (where n between 50 and 199),
+        'mais', count(*) filter (where n >= 200))
+      from (select count(*) n from sonhos where apagado_em is null group by user_id) t),
+    'por_dia', (select jsonb_agg(jsonb_build_object('dia', d,
+        'contas', (select count(*) from auth.users where (created_at at time zone 'America/Sao_Paulo')::date = d),
+        'registros', (select count(*) from sonhos where (criado_em at time zone 'America/Sao_Paulo')::date = d)) order by d)
+      from generate_series(hoje - 29, hoje, interval '1 day') g(d0), lateral (select d0::date d) x)
+  );
+end $$;
+revoke all on function public.painel_admin() from public, anon;
+grant execute on function public.painel_admin() to authenticated;

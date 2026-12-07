@@ -18,6 +18,7 @@ import { instalado } from '../lib/lembrete.js';
 import { primeiraVezInstalado } from '../lib/instalar.js';
 import { sairDaDemo } from '../lib/demo.js';
 import { semViuvas } from '../lib/tipografia.js';
+import { ehAdmin } from '../lib/admin.js';
 import { useDiscreto, mudarDiscreto } from '../lib/discreto.js';
 import { Mais, Mural, Faisca, Importar, Sair, Pontos, Sino, Mensagem, Voltar, Lixo, Pessoas, Cadeado, Ok, Olho, OlhoFechado, Documento } from '../components/Icones.jsx';
 
@@ -80,6 +81,8 @@ export default function AppLayout() {
   }
 
   const naCaptura = pathname === '/app' || pathname === '/app/';
+  // O painel do administrador só mostra totais do banco: não precisa destrancar o acervo.
+  const naPainel = pathname.startsWith('/app/painel');
 
   // Frase-senha: na primeira vez, antes de tudo (nenhum sonho pode sair aberto); num aparelho
   // novo, só para ler (a captura funciona trancada, porque guardar só precisa da chave pública).
@@ -88,9 +91,9 @@ export default function AppLayout() {
     if (cofre === 'erro') return <ErroCofre />;
     if (codigoRecuperacao) return <MostrarCodigo />;
   }
-  const pedeFrase = usuario && cofre === 'trancado' && !naCaptura;
+  const pedeFrase = usuario && cofre === 'trancado' && !naCaptura && !naPainel;
   const podeLerAqui = !usuario || cofre === 'aberto' || cofre === 'indisponivel';
-  const abrindoCofre = usuario && cofre === 'carregando' && !naCaptura;
+  const abrindoCofre = usuario && cofre === 'carregando' && !naCaptura && !naPainel;
   // Quem atende vê a aba como Pacientes (lá também ficam os amigos que compartilham).
   const rotulo = modo.atende ? 'Pacientes' : rotuloAba(comigoTodos);
   const aba = ({ isActive }) => 'aba' + (isActive ? ' ativa' : '');
@@ -149,6 +152,7 @@ export default function AppLayout() {
               <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '6px 4px' }} />
               {doNotion.length > 0 && <button role="menuitem" type="button" className="menu-item" onClick={arrumarNotion}><Importar size={18} /> Arrumar sonhos vindos do Notion ({doNotion.length})</button>}
               {vazios.length > 0 && <button role="menuitem" type="button" className="menu-item" onClick={apagarVazios}><Lixo size={18} /> Apagar sonhos vazios ({vazios.length})</button>}
+              {ehAdmin(usuario) && !demo && <Link role="menuitem" className="menu-item" to="/app/painel"><Documento size={18} /> Painel</Link>}
               <Link role="menuitem" className="menu-item" to="/app/lixeira"><Lixo size={18} /> Lixeira{lixeira.length > 0 && <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--muted)' }}>{lixeira.length}</span>}</Link>
               {usuario ? (
                 demo ? <button role="menuitem" type="button" className="menu-item" onClick={() => sairDaDemo('/')}><Sair size={18} /> Sair da demonstração</button>
