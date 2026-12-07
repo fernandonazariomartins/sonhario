@@ -970,3 +970,32 @@ begin
 end $$;
 revoke all on function public.painel_admin() from public, anon;
 grant execute on function public.painel_admin() to authenticated;
+
+-- Lista de membros do painel: nome, e-mail, foto e números de uso de cada conta.
+-- Nada do conteúdo (relatos, temas, amplificações) nem com quem a pessoa compartilha.
+create or replace function public.painel_admin_membros()
+returns table (email text, nome text, foto text, entrou_em timestamptz, ultimo_acesso timestamptz,
+  registros bigint, ultimo_registro timestamptz, primeiro_sonho timestamptz, compartilhados bigint,
+  frase_senha boolean, nivel text, atende boolean, lembrete boolean, pessoas_com_acesso bigint)
+language plpgsql stable security definer set search_path = public, auth as $$
+begin
+  if (select lower(u.email) from auth.users u where u.id = auth.uid()) is distinct from 'fernandonazariomartins@gmail.com' then
+    raise exception 'sem acesso' using errcode = '42501';
+  end if;
+  return query
+  select lower(u.email)::text, coalesce(p.nome, ''), coalesce(p.foto, ''), u.created_at, u.last_sign_in_at,
+    coalesce(s.n, 0), s.ultimo, s.primeiro, coalesce(s.comp, 0),
+    exists (select 1 from chaves c where c.user_id = u.id),
+    (select c.modo from chaves c where c.user_id = u.id limit 1),
+    coalesce(p.atende, false),
+    exists (select 1 from lembretes l where l.user_id = u.id and l.ativo),
+    (select count(*) from compartilhamentos c where c.dono_id = u.id)
+  from auth.users u
+  left join perfis p on p.id = u.id
+  left join lateral (select count(*) n, max(criado_em) ultimo, min(sonhado_em) primeiro,
+      count(*) filter (where cardinality(compartilhado_com) > 0) comp
+    from sonhos where user_id = u.id and apagado_em is null) s on true
+  order by u.created_at desc;
+end $$;
+revoke all on function public.painel_admin_membros() from public, anon;
+grant execute on function public.painel_admin_membros() to authenticated;

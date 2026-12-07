@@ -7,6 +7,7 @@ const SECOES = [
   ['O que o Sonhário guarda', [
     'Os sonhos que você registra: título, relato, áudio gravado, temas, status, cor, amplificações e datas.',
     'Se você entrar com Google: seu nome, seu e-mail e sua foto de perfil, só para identificar a sua conta. O Sonhário não pede acesso a mais nada da sua conta Google.',
+    'Quem administra o Sonhário vê a lista de contas (nome, e-mail e foto) e números de uso de cada uma, como quantos registros tem e quando foi o último. Nunca o conteúdo dos sonhos.',
   ]],
   ['Onde ficam os dados', [
     'Sem conta, tudo fica apenas no seu aparelho, no próprio navegador.',
