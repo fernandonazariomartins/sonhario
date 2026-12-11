@@ -2,6 +2,9 @@
   "functions": {
     "api/og.js": {
       "includeFiles": "api/_fontes/**"
+    },
+    "api/og-emocionario.js": {
+      "includeFiles": "api/_fontes/**"
     }
   },
   "rewrites": [
@@ -12,6 +15,14 @@
     {
       "source": "/terapeuta/:token",
       "destination": "/api/convite?token=:token&tipo=terapeuta"
+    },
+    {
+      "source": "/emocionario",
+      "destination": "/api/emocionario"
+    },
+    {
+      "source": "/emocionario/:id",
+      "destination": "/api/emocionario?id=:id"
     },
     {
       "source": "/((?!assets/|api/|.*\\..*).*)",
