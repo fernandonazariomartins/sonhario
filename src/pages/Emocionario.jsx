@@ -610,7 +610,8 @@ export default function Emocionario({ base = '/app/emocionario' }) {
                 desenhar={(e, tam) => {
                   const livroE = de === 'livro' ? e : livroImgDe(e.id);
                   return (
-                    <button type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px' }} aria-label={'Ler sobre ' + e.nome}>
+                    <button type="button" className={'emo-mini flutua' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} aria-label={'Ler sobre ' + e.nome}
+                      style={{ '--c': e.cor, '--tam': tam + 'px', '--dur': (7 + sorte(semente + 3, e.id) * 6).toFixed(1) + 's', '--atraso': (-sorte(semente + 4, e.id) * 12).toFixed(1) + 's', '--amp': (0.7 + sorte(semente + 5, e.id) * 0.6).toFixed(2) }}>
                       <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} obra={de === 'sonhario' ? obraDe(e.id) : null} mini /></span>
                       {contagem[e.id] > 0 && <span className="emo-mini-n" title={contagem[e.id] + ' sonhos seus com ' + e.nome.toLowerCase()}>{contagem[e.id]}</span>}
                       <span style={{ color: e.corTexto }}>{e.nome}</span>

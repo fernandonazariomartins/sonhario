@@ -664,3 +664,13 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-nuvem-larga { width: min(1700px, calc(100vw - 24px)); }
 .emo-familias { margin-top: 48px; }
 @media (max-width: 800px) { .emo-familias { margin-top: 28px; } }
+/* Flutuação leve da nuvem: cada emoção no seu ritmo (duração, atraso e amplitude sorteados). */
+@keyframes emo-flutuar {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(calc(var(--amp, 1) * 3px), calc(var(--amp, 1) * -6px)); }
+  50% { transform: translate(calc(var(--amp, 1) * -2px), calc(var(--amp, 1) * -2px)); }
+  75% { transform: translate(calc(var(--amp, 1) * -4px), calc(var(--amp, 1) * 5px)); }
+}
+.emo-nuvem-item .emo-mini.flutua { animation: emo-flutuar var(--dur, 9s) ease-in-out var(--atraso, 0s) infinite; }
+.emo-nuvem-item .emo-mini.flutua:hover, .emo-nuvem-item .emo-mini.flutua:focus-visible { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .emo-nuvem-item .emo-mini.flutua { animation: none; } }
