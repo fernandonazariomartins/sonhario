@@ -15,7 +15,7 @@ import { sonhosDaEmocao, contarPorEmocao } from '../lib/palavrasEmocao.js';
 import { ehAnotacao } from '../lib/sonhos.js';
 import { OBRAS } from '../lib/obrasEmocao.js';
 import { semViuvas } from '../lib/tipografia.js';
-import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic, Mural, Pontos } from '../components/Icones.jsx';
+import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic, Mural, Pontos, Imagem as IconeImagem, Ok } from '../components/Icones.jsx';
 
 const ASIN_LIVRO = '8543106591'; // Emocionário, Sextante, 2018 (ISBN 978-85-431-0659-5)
 // Número pseudoaleatório estável para (semente, texto): a nuvem muda a cada visita, não a cada clique.
@@ -232,7 +232,7 @@ function SobreOLivro({ livro, remover, naConta }) {
   );
 }
 
-function ImportarLivro({ importar, lendo, erro }) {
+function ImportarLivro({ importar, lendo, erro, voltar }) {
   const campo = useRef(null);
   return (
     <div className="painel emo-importar">
@@ -242,7 +242,10 @@ function ImportarLivro({ importar, lendo, erro }) {
         {erro && <p style={{ color: 'var(--danger)' }}>{erro}</p>}
       </div>
       <input ref={campo} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => { importar(e.target.files?.[0]); e.target.value = ''; }} />
-      <button type="button" className="btn btn-linha" disabled={lendo} onClick={() => campo.current?.click()}><Importar size={16} /> {lendo ? 'Lendo o livro…' : 'Escolher o arquivo'}</button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <button type="button" className="btn btn-azul" disabled={lendo} onClick={() => campo.current?.click()}><Importar size={16} /> {lendo ? 'Lendo o livro…' : 'Escolher o arquivo'}</button>
+        <button type="button" className="btn btn-linha" onClick={voltar}><Voltar size={16} /> Voltar</button>
+      </div>
     </div>
   );
 }
@@ -357,6 +360,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const [girando, setGirando] = useState(null);
   const [familia, setFamilia] = useState(null);
   const [semente] = useState(() => Math.floor(Math.random() * 1e9));
+  const [menuImgs, setMenuImgs] = useState(false);
   const [imgsEscolha, setImgsEscolha] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:imagens'); } catch { return null; } });
   // A nuvem é o padrão; quem escolher os cards fica com eles neste aparelho.
   const [compacto, setCompacto] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:vista') !== 'cards'; } catch { return true; } });
@@ -466,16 +470,42 @@ export default function Emocionario({ base = '/app/emocionario' }) {
         <button type="button" className="btn btn-azul" onClick={sortear} disabled={!!girando}><Restaurar size={16} /> Sortear uma emoção</button>
       </header>
 
-      <div className="vistas emo-abas" role="tablist" aria-label="Fonte das emoções">
-        <button type="button" role="tab" aria-selected={de === 'livro' || pedeLivro} className={'vista' + (de === 'livro' || pedeLivro ? ' ativa' : '')} onClick={() => navigate(base + '?de=livro')}>Livro Emocionário</button>
-        <button type="button" role="tab" aria-selected={de === 'sonhario' && !pedeLivro} className={'vista' + (de === 'sonhario' && !pedeLivro ? ' ativa' : '')} onClick={() => trocar('sonhario')}>Do Sonhário</button>
-        <div className="emo-modo" role="group" aria-label="Modo de ver">
-          <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)} aria-label="Ver em nuvem" title="Nuvem"><Pontos size={15} /></button>
-          <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)} aria-label="Ver em cards" title="Cards"><Mural size={15} /></button>
+      <div className={'emo-abas' + (temLivro ? ' vistas' : '')}>
+        {temLivro && (
+          <div role="tablist" aria-label="Fonte das emoções" style={{ display: 'flex', gap: 2 }}>
+            <button type="button" role="tab" aria-selected={de === 'livro'} className={'vista' + (de === 'livro' ? ' ativa' : '')} onClick={() => navigate(base)}>Livro Emocionário</button>
+            <button type="button" role="tab" aria-selected={de === 'sonhario'} className={'vista' + (de === 'sonhario' ? ' ativa' : '')} onClick={() => trocar('sonhario')}>Do Sonhário</button>
+          </div>
+        )}
+        <div className="emo-ferramentas">
+          {de === 'sonhario' && !pedeLivro && (
+            <div className="emo-menu-imagens">
+              <button type="button" className="emo-icone" aria-haspopup="menu" aria-expanded={menuImgs} onClick={() => setMenuImgs(!menuImgs)} title="Imagens das emoções" aria-label="Imagens das emoções"><IconeImagem size={15} /></button>
+              {menuImgs && (
+                <div role="menu" className="emo-menu">
+                  <span className="emo-menu-rotulo">Imagens</span>
+                  {[['arte', 'Obras de arte'], ...(temLivro ? [['livro', 'Ilustrações do Emocionário']] : []), ['recorte', 'Recortes do Sonhário']].map(([v, r]) => (
+                    <button key={v} type="button" role="menuitemradio" aria-checked={imgs === v} onClick={() => { mudarImgs(v); setMenuImgs(false); }}>
+                      <span>{r}</span>{imgs === v && <Ok size={14} />}
+                    </button>
+                  ))}
+                  {!temLivro && (
+                    <button type="button" role="menuitem" className="emo-menu-livro" onClick={() => { setMenuImgs(false); navigate(base + '?de=livro'); }}>
+                      <span>Abrir meu arquivo do Emocionário</span><Importar size={14} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="emo-modo" role="group" aria-label="Modo de ver">
+            <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)} aria-label="Ver em nuvem" title="Nuvem"><Pontos size={15} /></button>
+            <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)} aria-label="Ver em cards" title="Cards"><Mural size={15} /></button>
+          </div>
         </div>
       </div>
 
-      {pedeLivro ? <ImportarLivro importar={importar} lendo={lendo} erro={erro} /> : (
+      {pedeLivro ? <ImportarLivro importar={importar} lendo={lendo} erro={erro} voltar={() => navigate(base)} /> : (
         <>
           {girando && (
             <div className="emo-sorteio" aria-live="polite">
@@ -492,14 +522,6 @@ export default function Emocionario({ base = '/app/emocionario' }) {
           {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
-            {de === 'sonhario' && (
-              <div className="emo-imagens" role="radiogroup" aria-label="Imagens das emoções">
-                <span>Imagens:</span>
-                {[['arte', 'Obras de arte'], ...(temLivro ? [['livro', 'Emocionário']] : []), ['recorte', 'Recortes do Sonhário']].map(([v, r]) => (
-                  <button key={v} type="button" role="radio" aria-checked={imgs === v} onClick={() => mudarImgs(v)}>{r}</button>
-                ))}
-              </div>
-            )}
             {de === 'sonhario' && (
               <div className="emo-familias" role="group" aria-label="Filtrar por família">
                 <button type="button" className="emo-familia" aria-pressed={!familia} onClick={() => setFamilia(null)}>Todas</button>
