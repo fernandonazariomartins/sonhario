@@ -3,13 +3,16 @@
 // - "Do Sonhário": textos originais (lib/emocoesSonhario.js), visíveis para todos.
 // - "Livro": o arquivo do Emocionário que a própria pessoa importou. Fica neste aparelho e numa
 //   cópia privada da conta dela; nunca no repositório nem para outras pessoas.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useEstado } from '../lib/estado.jsx';
 import { lerLivro, guardarLivro, apagarLivro, lerArquivo, lerDaConta, guardarNaConta, apagarDaConta } from '../lib/emocionario.js';
 import { EMOCOES, FAMILIAS, porId } from '../lib/emocoesSonhario.js';
 import { amazon } from '../lib/amazon.js';
 import IlustraEmocao from '../components/IlustraEmocao.jsx';
+import Realce from '../components/Realce.jsx';
+import { sonhosDaEmocao, contarPorEmocao } from '../lib/palavrasEmocao.js';
+import { ehAnotacao } from '../lib/sonhos.js';
 import { semViuvas } from '../lib/tipografia.js';
 import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic, Mural, Pontos } from '../components/Icones.jsx';
 
@@ -23,6 +26,58 @@ const DO_SONHARIO = EMOCOES.map((x, i) => {
   const f = FAMILIAS[x.familia];
   return { ...x, n: i + 1, cor: f.cor, corTexto: f.cor, familiaNome: f.nome };
 });
+
+/* ---------- seus sonhos com esta emoção ---------- */
+
+const dataCurta = (d) => (d ? new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '') : '');
+
+// Procura as palavras da emoção nos sonhos da pessoa. Não interpreta: só mostra onde aparecem.
+function SeusSonhos({ id, nome, cor }) {
+  const { sonhos, carregado, podeLer, usuario, temLogin, entrar } = useEstado();
+  const [todos, setTodos] = useState(false);
+  const { termos, achados } = useMemo(() => sonhosDaEmocao(sonhos, id, nome), [sonhos, id, nome]);
+  useEffect(() => setTodos(false), [id]);
+  const titulo = <span className="rotulo-forte" style={{ color: cor }}>Seus sonhos com {nome.toLowerCase()}</span>;
+  if (temLogin && !usuario) {
+    return (
+      <section className="emo-seus">
+        {titulo}
+        <p className="emo-seus-vazio">{semViuvas('Entre no Sonhário para ver aqui os seus sonhos em que essa emoção aparece.')}</p>
+        <div><button type="button" className="btn btn-linha" onClick={entrar}>Entrar com Google</button></div>
+      </section>
+    );
+  }
+  if (!podeLer) return <section className="emo-seus">{titulo}<p className="emo-seus-vazio">Destranque o acervo para ver seus sonhos com essa emoção.</p></section>;
+  if (!carregado) return <section className="emo-seus">{titulo}<p className="emo-seus-vazio">Procurando…</p></section>;
+  const mostrar = todos ? achados : achados.slice(0, 5);
+  return (
+    <section className="emo-seus">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+        {titulo}
+        <span className="emo-card-autor">{achados.length === 1 ? '1 registro' : achados.length + ' registros'}</span>
+      </div>
+      {achados.length === 0
+        ? <p className="emo-seus-vazio">{semViuvas(`Nenhum registro seu usa palavras como “${termos.slice(0, 3).join('”, “')}”. Quando um sonho trouxer essa emoção, vale escrever o nome dela no relato.`)}</p>
+        : (
+          <ul className="emo-seus-lista">
+            {mostrar.map(({ s, trecho }) => (
+              <li key={s.id}>
+                <Link to={'/app/sonho/' + s.id} className="emo-seu">
+                  <span className="emo-seu-topo">
+                    <strong className="sigilo">{s.titulo?.trim() ? <Realce texto={s.titulo} termos={termos} viuvas={false} /> : (ehAnotacao(s) ? 'Anotação sem título' : 'Sonho sem título')}</strong>
+                    <span>{dataCurta(s.sonhado_em)}</span>
+                  </span>
+                  {trecho && <span className="emo-seu-trecho sigilo"><Realce texto={trecho} termos={termos} /></span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      {achados.length > 5 && <div><button type="button" className="btn btn-linha" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver todos os ${achados.length}`}</button></div>}
+      {achados.length > 0 && <Link className="emo-card-autor" to={'/app/acervo?q=' + encodeURIComponent(nome.toLowerCase())}>Buscar “{nome.toLowerCase()}” no acervo</Link>}
+    </section>
+  );
+}
 
 /* ---------- livro ---------- */
 
@@ -81,6 +136,7 @@ function LeituraLivro({ e, livro, ir, sortear, fechar }) {
         <div className="leitura">
           {e.paragrafos.map((p, k) => <Paragrafo key={k} p={p} cor={e.corTexto} ir={ir} />)}
         </div>
+        <SeusSonhos id={e.id} nome={e.nome} cor={e.corTexto} />
         <Navegacao lista={livro.emocoes} e={e} ir={ir} sortear={sortear} />
       </div>
     </article>
@@ -198,6 +254,7 @@ function LeituraSonhario({ e, livroE, ir, irLivro, sortear, fechar, semLogin }) 
             <span key={v.id}>{k > 0 && ', '}<button type="button" className="emo-gancho" onClick={() => ir(v.id)}>{v.nome.toLowerCase()}</button></span>
           ))}</p>
         )}
+        <SeusSonhos id={e.id} nome={e.nome} cor={e.cor} />
         <Navegacao lista={DO_SONHARIO} e={e} ir={ir} sortear={sortear} />
       </div>
     </article>
@@ -208,7 +265,7 @@ function LeituraSonhario({ e, livroE, ir, irLivro, sortear, fechar, semLogin }) 
 
 // base: '/app/emocionario' dentro do app; '/emocionario' na página pública (sem conta).
 export default function Emocionario({ base = '/app/emocionario' }) {
-  const { avisar, usuario, temLogin, entrar } = useEstado();
+  const { avisar, usuario, temLogin, entrar, sonhos, podeLer } = useEstado();
   const semLogin = temLogin && !usuario;
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -245,6 +302,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const de = params.get('de') === 'sonhario' || !temLivro ? 'sonhario' : 'livro';
   const lista = de === 'livro' ? livro.emocoes : DO_SONHARIO;
   const atual = id ? lista.find((e) => e.id === id) : null;
+  const contagem = useMemo(() => (podeLer && sonhos?.length ? contarPorEmocao(sonhos, lista.map((e) => e.id)) : {}), [podeLer, sonhos, lista]);
   const sufixo = de === 'sonhario' && temLivro ? '?de=sonhario' : '';
 
   const ir = useCallback((alvo) => {
@@ -365,6 +423,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
                   return (
                     <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px', transform: `translateY(${desce}px)` }} aria-label={'Ler sobre ' + e.nome}>
                       <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} mini /></span>
+                      {contagem[e.id] > 0 && <span className="emo-mini-n" title={contagem[e.id] + ' sonhos seus com ' + e.nome.toLowerCase()}>{contagem[e.id]}</span>}
                       <span style={{ color: e.corTexto }}>{e.nome}</span>
                     </button>
                   );
