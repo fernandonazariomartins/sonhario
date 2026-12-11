@@ -558,16 +558,6 @@ export default function Emocionario({ base = '/app/emocionario' }) {
           {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
-            {de === 'sonhario' && (
-              <div className="emo-familias" role="group" aria-label="Filtrar por família">
-                <button type="button" className="emo-familia" aria-pressed={!familia} onClick={() => setFamilia(null)}>Todas</button>
-                {Object.entries(FAMILIAS).map(([k, f]) => (
-                  <button key={k} type="button" className="emo-familia" aria-pressed={familia === k} onClick={() => setFamilia(familia === k ? null : k)} style={{ '--c': f.cor }}>
-                    <i style={{ background: f.cor }} />{f.nome}
-                  </button>
-                ))}
-              </div>
-            )}
             {compacto ? (
               <div className="emo-nuvem">
                 {embaralhar(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia), semente).map((e) => {
@@ -590,6 +580,16 @@ export default function Emocionario({ base = '/app/emocionario' }) {
                 {de === 'livro'
                   ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
                   : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} livroE={livroImgDe(e.id)} obra={obraDe(e.id)} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
+              </div>
+            )}
+            {de === 'sonhario' && (
+              <div className="emo-familias" role="group" aria-label="Filtrar por família">
+                <button type="button" className="emo-familia" aria-pressed={!familia} onClick={() => setFamilia(null)}>Todas</button>
+                {Object.entries(FAMILIAS).map(([k, f]) => (
+                  <button key={k} type="button" className="emo-familia" aria-pressed={familia === k} onClick={() => setFamilia(familia === k ? null : k)} style={{ '--c': f.cor }}>
+                    <i style={{ background: f.cor }} />{f.nome}
+                  </button>
+                ))}
               </div>
             )}
           </section>

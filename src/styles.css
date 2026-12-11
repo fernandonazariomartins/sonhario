@@ -633,3 +633,4 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-fontes button { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .emo-fontes button.ativa { background: #fff; color: var(--ink); font-weight: 800; box-shadow: 0 1px 2px rgba(20,30,40,.12); }
 @media (max-width: 640px) { .emo-cabeca .emo-ferramentas { margin-left: 0; width: 100%; } .emo-cabeca .btn-azul { margin-left: auto; } .emo-fontes { order: 3; } }
+.emo-familias { justify-content: center; margin: 18px 0 0; }
