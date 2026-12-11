@@ -61,7 +61,7 @@ function SeusSonhos({ id, nome, cor }) {
         <span className="emo-card-autor">{achados.length === 1 ? '1 registro' : achados.length + ' registros'}</span>
       </div>
       {achados.length === 0
-        ? <p className="emo-seus-vazio">{semViuvas(`Nenhum registro seu usa palavras como “${termos.slice(0, 3).join('”, “')}”. Quando um sonho trouxer essa emoção, vale escrever o nome dela no relato.`)}</p>
+        ? <p className="emo-seus-vazio">{semViuvas(`Nenhum registro seu fala em ${nome.toLowerCase()} por enquanto. Quando um sonho trouxer essa emoção, vale escrever o nome dela no relato.`)}</p>
         : (
           <ul className="emo-seus-lista">
             {mostrar.map(({ s, trecho }) => (
@@ -85,15 +85,73 @@ function SeusSonhos({ id, nome, cor }) {
 
 /* ---------- livro ---------- */
 
-function Paragrafo({ p, cor, ir }) {
+
+// Texto do livro em blocos: introdução corrida; cada pergunta numa caixa; itens com travessão
+// viram cartões (com o rótulo antes dos dois-pontos em destaque); a frase final que leva a
+// outra emoção vira um botão.
+const ehItem = (p) => /^\s*[–—-]\s/.test(p.partes[0]?.t || '');
+const temGancho = (p) => p.partes.some((x) => x.ir);
+function Partes({ partes, ir }) {
+  return partes.map((x, i) => {
+    if (x.ir) return <button key={i} type="button" className="emo-gancho" onClick={() => ir(x.ir)}>{x.t}</button>;
+    if (x.livro || x.enfase) return <em key={i}>{x.t}</em>;
+    return <span key={i}>{comEspacos(x.t)}</span>;
+  });
+}
+function Item({ p, ir }) {
+  const [primeira, ...resto] = p.partes;
+  const t = (primeira?.t || '').replace(/^\s*[–—-]\s*/, '');
+  const dois = t.indexOf(':');
+  if (dois > 0 && dois < 42) {
+    return (
+      <li className="emo-item">
+        <strong>{t.slice(0, dois)}</strong>
+        <span><Partes partes={[{ ...primeira, t: t.slice(dois + 1).trim() }, ...resto]} ir={ir} /></span>
+      </li>
+    );
+  }
+  return <li className="emo-item"><span><Partes partes={[{ ...primeira, t: t.replace(/;\s*$/, '') }, ...resto]} ir={ir} /></span></li>;
+}
+function Corpo({ ps, ir }) {
+  const out = [];
+  for (let i = 0; i < ps.length; i++) {
+    if (ehItem(ps[i])) {
+      const itens = [];
+      while (i < ps.length && ehItem(ps[i])) itens.push(ps[i++]);
+      i--;
+      out.push(<ul key={'l' + i} className="emo-itens">{itens.map((p, k) => <Item key={k} p={p} ir={ir} />)}</ul>);
+    } else out.push(<p key={i}><Partes partes={ps[i].partes} ir={ir} /></p>);
+  }
+  return out;
+}
+function TextoLivro({ paragrafos, cor, ir }) {
+  const ps = [...paragrafos];
+  // A última frase com ligação para outra emoção vira o botão do fim.
+  const fim = ps.length && temGancho(ps[ps.length - 1]) && !ps[ps.length - 1].pergunta ? ps.pop() : null;
+  const intro = [];
+  const caixas = [];
+  for (const p of ps) {
+    if (p.pergunta) caixas.push({ titulo: p, corpo: [] });
+    else if (caixas.length) caixas[caixas.length - 1].corpo.push(p);
+    else intro.push(p);
+  }
+  const alvo = fim?.partes.find((x) => x.ir);
   return (
-    <p className={p.pergunta ? 'emo-pergunta' : undefined} style={p.pergunta ? { color: cor } : undefined}>
-      {p.partes.map((x, i) => {
-        if (x.ir) return <button key={i} type="button" className="emo-gancho" onClick={() => ir(x.ir)}>{x.t}</button>;
-        if (x.livro || x.enfase) return <em key={i}>{x.t}</em>;
-        return <span key={i}>{comEspacos(x.t)}</span>;
-      })}
-    </p>
+    <div className="emo-texto-livro">
+      {intro.length > 0 && <div className="leitura"><Corpo ps={intro} ir={ir} /></div>}
+      {caixas.map((c, k) => (
+        <section key={k} className="emo-caixa" style={{ background: tinta(cor, 6), borderColor: tinta(cor, 22) }}>
+          <h3 style={{ color: cor }}><Partes partes={c.titulo.partes} ir={ir} /></h3>
+          <div className="leitura"><Corpo ps={c.corpo} ir={ir} /></div>
+        </section>
+      ))}
+      {fim && (
+        <button type="button" className="emo-ponte" onClick={() => ir(alvo.ir)} style={{ borderColor: tinta(cor, 30) }}>
+          <span>{fim.partes.map((x) => x.t).join('').replace(/\s+/g, ' ').trim()}</span>
+          <Avancar size={18} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -137,9 +195,7 @@ function LeituraLivro({ e, livro, ir, sortear, fechar }) {
           <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar aos cards"><Fechar size={16} /></button>
         </div>
         <h2 className="titulo-l" style={{ color: e.corTexto }}>{e.nome}</h2>
-        <div className="leitura">
-          {e.paragrafos.map((p, k) => <Paragrafo key={k} p={p} cor={e.corTexto} ir={ir} />)}
-        </div>
+        <TextoLivro paragrafos={e.paragrafos} cor={e.corTexto} ir={ir} />
         <SeusSonhos id={e.id} nome={e.nome} cor={e.corTexto} />
         <Navegacao lista={livro.emocoes} e={e} ir={ir} sortear={sortear} />
       </div>
@@ -200,10 +256,19 @@ const doLivro = (livro, id) => (livro ? livro.emocoes.find((x) => x.id === (NO_L
 // Imagem da emoção: a ilustração do livro, se a pessoa tem o arquivo; para quem não entrou,
 // uma obra de domínio público; senão, o recorte do Sonhário (também se a obra não carregar).
 function Imagem({ e, livroE, obra, mini, className }) {
-  const [falhou, setFalhou] = useState(false);
   if (livroE) return <img src={mini ? (livroE.miniatura || livroE.ilustracao) : livroE.ilustracao} alt="" loading="lazy" decoding="async" className={className} />;
-  if (obra && !falhou) return <img src={obra.img} alt="" loading="lazy" decoding="async" className={className} onError={() => setFalhou(true)} />;
+  // key: cada obra começa do zero (uma falha não passa para a próxima emoção).
+  if (obra) return <ImagemObra key={obra.img} e={e} obra={obra} className={className} />;
   return <IlustraEmocao id={e.id} cor={e.cor} className={className} />;
+}
+
+// Obra do museu: se falhar, tenta de novo duas vezes (o museu às vezes demora com muitas
+// imagens ao mesmo tempo); só então mostra o recorte.
+function ImagemObra({ e, obra, className }) {
+  const [tentativa, setTentativa] = useState(0);
+  if (tentativa > 2) return <IlustraEmocao id={e.id} cor={e.cor} className={className} />;
+  const src = tentativa ? `${obra.img}?t=${tentativa}` : obra.img;
+  return <img src={src} alt="" decoding="async" className={className} onError={() => setTimeout(() => setTentativa((t) => t + 1), 600 * (tentativa + 1))} />;
 }
 
 function CreditoObra({ obra }) {
@@ -223,16 +288,17 @@ function CardSonhario({ e, livroE, obra, onClick, destaque }) {
   );
 }
 
-function LeituraSonhario({ e, livroE, obra, ir, irLivro, sortear, fechar, semLogin }) {
+function LeituraSonhario({ e, livroE, imgLivro, obra, ir, irLivro, sortear, fechar, semLogin }) {
   const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
+  const livroImg = imgLivro ? livroE : null;
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
-      <figure style={{ background: tinta(livroE ? livroE.cor : e.cor, 10) }}>
-        {livroE
-          ? <img src={livroE.ilustracao} alt={'Ilustração de ' + livroE.ilustrador + ' para ' + livroE.nome} />
+      <figure style={{ background: tinta(livroImg ? livroImg.cor : e.cor, 10) }}>
+        {livroImg
+          ? <img src={livroImg.ilustracao} alt={'Ilustração de ' + livroImg.ilustrador + ' para ' + livroImg.nome} />
           : obra ? <Imagem e={e} obra={obra} className="emo-obra" />
             : <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />}
-        <figcaption>{livroE ? `Ilustração de ${livroE.ilustrador} · Emocionário` : obra ? <CreditoObra obra={obra} /> : `Família: ${e.familiaNome}`}</figcaption>
+        <figcaption>{livroImg ? `Ilustração de ${livroImg.ilustrador} · Emocionário` : obra ? <CreditoObra obra={obra} /> : `Família: ${e.familiaNome}`}</figcaption>
       </figure>
       <div className="emo-texto">
         <div className="emo-texto-topo">
@@ -240,19 +306,21 @@ function LeituraSonhario({ e, livroE, obra, ir, irLivro, sortear, fechar, semLog
           <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar aos cards"><Fechar size={16} /></button>
         </div>
         <h2 className="titulo-l" style={{ color: e.cor }}>{e.nome}</h2>
-        <div className="leitura">
-          <p>{semViuvas(e.oque)}</p>
-          <p className="emo-pergunta" style={{ color: e.cor }}>No corpo</p>
-          <p>{semViuvas(e.corpo)}</p>
-          <p className="emo-pergunta" style={{ color: e.cor }}>Nos sonhos</p>
-          <p>{semViuvas(e.sonho)}</p>
+        <div className="leitura"><p>{semViuvas(e.oque)}</p></div>
+        <div className="emo-caixas-2">
+          <section className="emo-caixa" style={{ background: tinta(e.cor, 6), borderColor: tinta(e.cor, 22) }}>
+            <h3 style={{ color: e.cor }}>No corpo</h3>
+            <p>{semViuvas(e.corpo)}</p>
+          </section>
+          <section className="emo-caixa" style={{ background: tinta(e.cor, 6), borderColor: tinta(e.cor, 22) }}>
+            <h3 style={{ color: e.cor }}>Nos sonhos</h3>
+            <p>{semViuvas(e.sonho)}</p>
+          </section>
         </div>
         {livroE && (
           <section className="emo-do-livro" style={{ borderColor: tinta(livroE.cor, 40) }}>
             <span className="rotulo-forte" style={{ color: livroE.corTexto }}>No livro Emocionário{livroE.nome !== e.nome ? ` · ${livroE.nome}` : ''}</span>
-            <div className="leitura">
-              {livroE.paragrafos.map((p, k) => <Paragrafo key={k} p={p} cor={livroE.corTexto} ir={irLivro} />)}
-            </div>
+            <TextoLivro paragrafos={livroE.paragrafos} cor={livroE.corTexto} ir={irLivro} />
             <span className="emo-card-autor">Cristina Núñez Pereira e Rafael R. Valcárcel · do seu arquivo</span>
           </section>
         )}
@@ -289,6 +357,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const [girando, setGirando] = useState(null);
   const [familia, setFamilia] = useState(null);
   const [semente] = useState(() => Math.floor(Math.random() * 1e9));
+  const [imgsEscolha, setImgsEscolha] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:imagens'); } catch { return null; } });
   // A nuvem é o padrão; quem escolher os cards fica com eles neste aparelho.
   const [compacto, setCompacto] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:vista') !== 'cards'; } catch { return true; } });
   const mudarCompacto = (v) => { setCompacto(v); try { localStorage.setItem('sonhario:emocionario:vista', v ? 'nuvem' : 'cards'); } catch { /* sem armazenamento */ } };
@@ -317,7 +386,13 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const atual = id ? lista.find((e) => e.id === id) : null;
   const contagem = useMemo(() => (podeLer && sonhos?.length ? contarPorEmocao(sonhos, lista.map((e) => e.id)) : {}), [podeLer, sonhos, lista]);
   const sufixo = de === 'sonhario' && temLivro ? '?de=sonhario' : '';
-  const obraDe = (eid) => (semLogin && !temLivro ? OBRAS[eid] || null : null);
+  // Imagens da aba Do Sonhário: obras de arte (padrão para quem não tem conta ou não tem o livro),
+  // ilustrações do Emocionário (padrão para quem tem conta e o livro) ou o recorte do Sonhário.
+  const padraoImg = temLivro && !semLogin ? 'livro' : 'arte';
+  const imgs = imgsEscolha === 'livro' && !temLivro ? padraoImg : imgsEscolha || padraoImg;
+  const obraDe = (eid) => (imgs === 'arte' ? OBRAS[eid] || null : null);
+  const livroImgDe = (eid) => (imgs === 'livro' ? doLivro(livro, eid) : null);
+  const mudarImgs = (v) => { setImgsEscolha(v); try { localStorage.setItem('sonhario:emocionario:imagens', v); } catch { /* sem armazenamento */ } };
 
   const ir = useCallback((alvo) => {
     navigate(base + '/' + alvo + sufixo);
@@ -406,17 +481,25 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             <div className="emo-sorteio" aria-live="polite">
               {de === 'livro'
                 ? <span className="emo-sorteio-img" style={{ background: tinta(girando.cor) }}><img src={girando.miniatura || girando.ilustracao} alt="" /></span>
-                : <span className="emo-sorteio-img"><Imagem e={girando} livroE={doLivro(livro, girando.id)} obra={obraDe(girando.id)} mini /></span>}
+                : <span className="emo-sorteio-img"><Imagem e={girando} livroE={livroImgDe(girando.id)} obra={obraDe(girando.id)} mini /></span>}
               <strong style={{ color: girando.corTexto }}>{girando.nome}</strong>
             </div>
           )}
 
           {atual && !girando && (de === 'livro'
             ? <LeituraLivro e={atual} livro={livro} ir={ir} sortear={sortear} fechar={fechar} />
-            : <LeituraSonhario e={atual} livroE={doLivro(livro, atual.id)} obra={obraDe(atual.id)} ir={ir} irLivro={(alvo) => navigate(base + '/' + alvo)} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
+            : <LeituraSonhario e={atual} livroE={doLivro(livro, atual.id)} imgLivro={imgs === 'livro'} obra={obraDe(atual.id)} ir={ir} irLivro={(alvo) => navigate(base + '/' + alvo)} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
           {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
+            {de === 'sonhario' && (
+              <div className="emo-imagens" role="radiogroup" aria-label="Imagens das emoções">
+                <span>Imagens:</span>
+                {[['arte', 'Obras de arte'], ...(temLivro ? [['livro', 'Emocionário']] : []), ['recorte', 'Recortes do Sonhário']].map(([v, r]) => (
+                  <button key={v} type="button" role="radio" aria-checked={imgs === v} onClick={() => mudarImgs(v)}>{r}</button>
+                ))}
+              </div>
+            )}
             {de === 'sonhario' && (
               <div className="emo-familias" role="group" aria-label="Filtrar por família">
                 <button type="button" className="emo-familia" aria-pressed={!familia} onClick={() => setFamilia(null)}>Todas</button>
@@ -430,7 +513,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             {compacto ? (
               <div className="emo-nuvem">
                 {embaralhar(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia), semente).map((e) => {
-                  const livroE = de === 'livro' ? e : doLivro(livro, e.id);
+                  const livroE = de === 'livro' ? e : livroImgDe(e.id);
                   // Lugar, tamanho e altura mudam a cada visita (e ficam parados durante ela).
                   const r = sorte(semente, e.id);
                   const tam = 52 + Math.floor(r * 5) * 8;
@@ -448,7 +531,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
               <div className="emo-grade">
                 {de === 'livro'
                   ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
-                  : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} livroE={doLivro(livro, e.id)} obra={obraDe(e.id)} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
+                  : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} livroE={livroImgDe(e.id)} obra={obraDe(e.id)} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
               </div>
             )}
           </section>
