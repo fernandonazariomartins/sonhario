@@ -23,6 +23,7 @@ import Pessoas from './pages/Pessoas.jsx';
 import Relatorio from './pages/Relatorio.jsx';
 import Painel from './pages/Painel.jsx';
 import Emocionario from './pages/Emocionario.jsx';
+import EmocionarioPublico from './pages/EmocionarioPublico.jsx';
 import { SONHO_DESTAQUE } from './lib/demoDados.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -34,6 +35,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           {/* Demonstração: abre um sonho de exemplo, com o app inteiro para explorar (lib/demo.js). */}
           <Route path="/demo" element={<Navigate to={'/app/sonho/' + SONHO_DESTAQUE} replace />} />
           <Route path="/privacidade" element={<Privacidade />} />
+          <Route path="/emocionario" element={<EmocionarioPublico />} />
+          <Route path="/emocionario/:id" element={<EmocionarioPublico />} />
           <Route path="/convite/:token" element={<Convite />} />
           <Route path="/terapeuta/:token" element={<ConviteTerapeuta />} />
           <Route path="/app" element={<AppLayout />}>

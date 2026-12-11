@@ -517,3 +517,6 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-importar > div, .emo-indica > div:first-child { flex: 1 1 360px; }
 .emo-importar p, .emo-indica p { margin: 6px 0 0; line-height: 1.6; color: var(--ink); max-width: 640px; }
 @media (max-width: 800px) { .emo-figura-cor { min-height: 220px; } .emo-card-nome { font-size: 21px; } }
+.emo-convite { padding: 20px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-color: var(--azul-claro); background: color-mix(in srgb, var(--azul-claro) 40%, #fff); }
+.emo-convite > div:first-child { flex: 1 1 360px; }
+.emo-convite p { margin: 6px 0 0; line-height: 1.6; max-width: 640px; }

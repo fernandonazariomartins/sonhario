@@ -76,6 +76,8 @@ export default function AppLayout() {
   // (lá ainda dá para continuar sem conta e registrar o sonho na hora).
   if (temLogin && !usuario) {
     if (pathname.startsWith('/app/compartilhados')) sessionStorage.setItem(DESTINO, pathname);
+    // O Emocionário funciona sem conta: vai para a versão pública.
+    if (pathname.startsWith('/app/emocionario')) return <Navigate to={pathname.replace('/app', '') + location.search} replace />;
     if (!instalado()) return <Navigate to="/" replace />;
     if (!semConta) return <Entrar />;
   }

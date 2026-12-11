@@ -121,7 +121,7 @@ function ImportarLivro({ importar, lendo, erro }) {
     <div className="painel emo-importar">
       <div>
         <strong>Abrir o seu Emocionário</strong>
-        <p>{semViuvas('Se você tem o arquivo .html do livro, escolha-o aqui uma vez: cada emoção vira um card com a ilustração original. Com a conta, ele abre em qualquer aparelho seu.')}</p>
+        <p>{semViuvas('Se você tem o arquivo .html do livro, escolha-o aqui uma vez: cada emoção vira um card com a ilustração original. Com uma conta no Sonhário, ele abre em qualquer aparelho seu.')}</p>
         {erro && <p style={{ color: 'var(--danger)' }}>{erro}</p>}
       </div>
       <input ref={campo} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => { importar(e.target.files?.[0]); e.target.value = ''; }} />
@@ -147,7 +147,7 @@ function CardSonhario({ e, onClick, destaque }) {
   );
 }
 
-function LeituraSonhario({ e, ir, sortear, fechar }) {
+function LeituraSonhario({ e, ir, sortear, fechar, semLogin }) {
   const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
@@ -172,7 +172,7 @@ function LeituraSonhario({ e, ir, sortear, fechar }) {
         <div className="emo-anotar" style={{ borderColor: tinta(e.cor, 40), background: tinta(e.cor, 6) }}>
           <span className="rotulo-forte" style={{ color: e.cor }}>Para anotar</span>
           <p>{semViuvas(e.pergunta)}</p>
-          <Link className="btn btn-linha" to="/app"><Mic size={16} /> Registrar um sonho</Link>
+          <Link className="btn btn-linha" to={semLogin ? '/' : '/app'}><Mic size={16} /> {semLogin ? 'Conhecer o Sonhário' : 'Registrar um sonho'}</Link>
         </div>
         {vizinhas.length > 0 && (
           <p className="emo-vizinhas">Emoções vizinhas: {vizinhas.map((v, k) => (
@@ -187,8 +187,10 @@ function LeituraSonhario({ e, ir, sortear, fechar }) {
 
 /* ---------- página ---------- */
 
-export default function Emocionario() {
-  const { avisar, usuario } = useEstado();
+// base: '/app/emocionario' dentro do app; '/emocionario' na página pública (sem conta).
+export default function Emocionario({ base = '/app/emocionario' }) {
+  const { avisar, usuario, temLogin, entrar } = useEstado();
+  const semLogin = temLogin && !usuario;
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -223,11 +225,11 @@ export default function Emocionario() {
   const sufixo = de === 'sonhario' && temLivro ? '?de=sonhario' : '';
 
   const ir = useCallback((alvo) => {
-    navigate('/app/emocionario/' + alvo + sufixo);
+    navigate(base + '/' + alvo + sufixo);
     requestAnimationFrame(() => topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  }, [navigate, sufixo]);
-  const fechar = useCallback(() => navigate('/app/emocionario' + sufixo), [navigate, sufixo]);
-  const trocar = (fonte) => navigate('/app/emocionario' + (fonte === 'sonhario' && temLivro ? '?de=sonhario' : ''));
+  }, [navigate, sufixo, base]);
+  const fechar = useCallback(() => navigate(base + sufixo), [navigate, sufixo, base]);
+  const trocar = (fonte) => navigate(base + (fonte === 'sonhario' && temLivro ? '?de=sonhario' : ''));
 
   const sortear = useCallback(() => {
     if (girando) return;
@@ -265,7 +267,7 @@ export default function Emocionario() {
       const novo = await lerArquivo(arquivo);
       await guardarLivro(novo);
       setLivro(novo);
-      navigate('/app/emocionario');
+      navigate(base + '');
       let nuvem = false;
       try { nuvem = await guardarNaConta(usuario, novo); } catch { /* fica só no aparelho */ }
       setNaConta(nuvem);
@@ -279,7 +281,7 @@ export default function Emocionario() {
     await apagarLivro().catch(() => {});
     await apagarDaConta(usuario).catch(() => {});
     setLivro(null); setNaConta(false);
-    navigate('/app/emocionario');
+    navigate(base + '');
     avisar('Livro removido deste aparelho e da sua conta.');
   };
 
@@ -298,8 +300,21 @@ export default function Emocionario() {
         <button type="button" className="btn btn-azul btn-grande" onClick={sortear} disabled={!!girando}><Restaurar size={18} /> Sortear uma emoção</button>
       </header>
 
+      {semLogin && (
+        <div className="painel emo-convite">
+          <div>
+            <strong>{semViuvas('Anote o que você sentiu no sonho')}</strong>
+            <p>{semViuvas('Crie sua conta no Sonhário para registrar seus sonhos ao acordar, anotar as emoções de cada um e levar tudo para a análise. O livro importado também passa a abrir em todos os seus aparelhos.')}</p>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn btn-azul" onClick={entrar}>Criar conta com Google</button>
+            <Link className="btn btn-linha" to="/">Conhecer o Sonhário</Link>
+          </div>
+        </div>
+      )}
+
       <div className="vistas" role="tablist" aria-label="Fonte das emoções">
-        <button type="button" role="tab" aria-selected={de === 'livro' || pedeLivro} className={'vista' + (de === 'livro' || pedeLivro ? ' ativa' : '')} onClick={() => navigate('/app/emocionario?de=livro')}>Livro Emocionário</button>
+        <button type="button" role="tab" aria-selected={de === 'livro' || pedeLivro} className={'vista' + (de === 'livro' || pedeLivro ? ' ativa' : '')} onClick={() => navigate(base + '?de=livro')}>Livro Emocionário</button>
         <button type="button" role="tab" aria-selected={de === 'sonhario' && !pedeLivro} className={'vista' + (de === 'sonhario' && !pedeLivro ? ' ativa' : '')} onClick={() => trocar('sonhario')}>Do Sonhário</button>
       </div>
 
@@ -316,8 +331,8 @@ export default function Emocionario() {
 
           {atual && !girando && (de === 'livro'
             ? <LeituraLivro e={atual} livro={livro} ir={ir} sortear={sortear} fechar={fechar} />
-            : <LeituraSonhario e={atual} ir={ir} sortear={sortear} fechar={fechar} />)}
-          {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to="/app/emocionario">Ver todas</Link></p>}
+            : <LeituraSonhario e={atual} ir={ir} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
+          {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
             <div className="emo-grade-topo">
@@ -340,7 +355,7 @@ export default function Emocionario() {
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <a className="btn btn-preto" href={amazon(ASIN_LIVRO)} target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a>
-                {!temLivro && <button type="button" className="btn btn-linha" onClick={() => navigate('/app/emocionario?de=livro')}><Importar size={16} /> Tenho o arquivo</button>}
+                {!temLivro && <button type="button" className="btn btn-linha" onClick={() => navigate(base + '?de=livro')}><Importar size={16} /> Tenho o arquivo</button>}
               </div>
             </section>
           )}
