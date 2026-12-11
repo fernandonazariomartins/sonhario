@@ -564,10 +564,13 @@ export default function Emocionario({ base = '/app/emocionario' }) {
                   const livroE = de === 'livro' ? e : livroImgDe(e.id);
                   // Lugar, tamanho e altura mudam a cada visita (e ficam parados durante ela).
                   const r = sorte(semente, e.id);
-                  const tam = 54 + Math.floor(r * 4) * 7;
-                  const desce = (Math.floor(sorte(semente + 1, e.id) * 5) - 2) * 4;
+                  // Tamanho de 44 a 92 px e um deslocamento dentro do espaço de cada emoção:
+                  // a nuvem fica solta, mas os vãos entre os espaços continuam iguais.
+                  const tam = Math.round(44 + r * r * 48);
+                  const desce = Math.round((sorte(semente + 1, e.id) - 0.5) * 34);
+                  const lado = Math.round((sorte(semente + 2, e.id) - 0.5) * 30);
                   return (
-                    <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px', transform: `translateY(${desce}px)` }} aria-label={'Ler sobre ' + e.nome}>
+                    <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px', '--x': lado, '--y': desce }} aria-label={'Ler sobre ' + e.nome}>
                       <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} obra={de === 'sonhario' ? obraDe(e.id) : null} mini /></span>
                       {contagem[e.id] > 0 && <span className="emo-mini-n" title={contagem[e.id] + ' sonhos seus com ' + e.nome.toLowerCase()}>{contagem[e.id]}</span>}
                       <span style={{ color: e.corTexto }}>{e.nome}</span>
