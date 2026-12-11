@@ -14,6 +14,7 @@ import Realce from '../components/Realce.jsx';
 import { sonhosDaEmocao, contarPorEmocao } from '../lib/palavrasEmocao.js';
 import { ehAnotacao } from '../lib/sonhos.js';
 import { OBRAS } from '../lib/obrasEmocao.js';
+import { arrumarNuvem } from '../lib/nuvem.js';
 import { semViuvas } from '../lib/tipografia.js';
 import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic, Mural, Pontos, Imagem as IconeImagem, Ok } from '../components/Icones.jsx';
 
@@ -383,6 +384,40 @@ function LeituraSonhario({ e, livroE, imgLivro, obra, ir, irLivro, sortear, fech
   );
 }
 
+/* ---------- nuvem ---------- */
+
+// Mede a largura disponível e distribui as emoções soltas (lib/nuvem.js).
+function NuvemSolta({ itens, semente, tamanho, desenhar }) {
+  const caixa = useRef(null);
+  const [largura, setLargura] = useState(0);
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el) return undefined;
+    const medir = () => setLargura(Math.round(el.clientWidth));
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const celular = largura > 0 && largura < 560;
+  const comTam = itens.map((e) => ({ e, tam: celular ? Math.round(tamanho(e) * 0.82) : tamanho(e) }));
+  const chave = comTam.map((x) => x.e.id + ':' + x.tam).join(',');
+  const { pos, altura } = useMemo(
+    () => arrumarNuvem(comTam.map(({ e, tam }) => ({ id: e.id, tam, rotulo: e.nome })), largura, semente, { folga: celular ? 3 : 6, letra: celular ? 6.6 : 7 }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chave, largura, semente],
+  );
+  return (
+    <div ref={caixa} className="emo-nuvem-solta" style={{ height: altura ? altura + 8 : 300 }}>
+      {largura > 0 && comTam.map(({ e, tam }) => {
+        const p = pos[e.id];
+        if (!p) return null;
+        return <div key={e.id} className="emo-nuvem-item" style={{ left: p.x, top: p.y - tam / 2 }}>{desenhar(e, tam)}</div>;
+      })}
+    </div>
+  );
+}
+
 /* ---------- página ---------- */
 
 // base: '/app/emocionario' dentro do app; '/emocionario' na página pública (sem conta).
@@ -559,25 +594,21 @@ export default function Emocionario({ base = '/app/emocionario' }) {
 
           <section aria-label="As emoções">
             {compacto ? (
-              <div className="emo-nuvem">
-                {embaralhar(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia), semente).map((e) => {
+              <NuvemSolta
+                itens={embaralhar(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia), semente)}
+                semente={semente}
+                tamanho={(e) => Math.round(44 + sorte(semente, e.id) ** 2 * 48)}
+                desenhar={(e, tam) => {
                   const livroE = de === 'livro' ? e : livroImgDe(e.id);
-                  // Lugar, tamanho e altura mudam a cada visita (e ficam parados durante ela).
-                  const r = sorte(semente, e.id);
-                  // Tamanho de 44 a 92 px e um deslocamento dentro do espaço de cada emoção:
-                  // a nuvem fica solta, mas os vãos entre os espaços continuam iguais.
-                  const tam = Math.round(44 + r * r * 48);
-                  const desce = Math.round((sorte(semente + 1, e.id) - 0.5) * 34);
-                  const lado = Math.round((sorte(semente + 2, e.id) - 0.5) * 30);
                   return (
-                    <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px', '--x': lado, '--y': desce }} aria-label={'Ler sobre ' + e.nome}>
+                    <button type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px' }} aria-label={'Ler sobre ' + e.nome}>
                       <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} obra={de === 'sonhario' ? obraDe(e.id) : null} mini /></span>
                       {contagem[e.id] > 0 && <span className="emo-mini-n" title={contagem[e.id] + ' sonhos seus com ' + e.nome.toLowerCase()}>{contagem[e.id]}</span>}
                       <span style={{ color: e.corTexto }}>{e.nome}</span>
                     </button>
                   );
-                })}
-              </div>
+                }}
+              />
             ) : (
               <div className="emo-grade">
                 {de === 'livro'

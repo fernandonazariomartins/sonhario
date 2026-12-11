@@ -644,3 +644,10 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 @media (max-width: 800px) { .emo-nuvem { gap: 14px 0; } .emo-nuvem .emo-mini { width: 86px; min-height: 104px; } }
 .emo-nuvem .emo-mini { transform: translate(calc(var(--x, 0) * 1px), calc(var(--y, 0) * 1px)); }
 @media (max-width: 800px) { .emo-nuvem .emo-mini { transform: translate(calc(var(--x, 0) * .35px), calc(var(--y, 0) * .7px)); } .emo-nuvem { overflow: hidden; padding-left: 2px; padding-right: 2px; } }
+.emo-nuvem-solta { position: relative; width: 100%; margin: 18px 0 6px; transition: height .2s; }
+.emo-nuvem-item { position: absolute; transform: translateX(-50%); }
+.emo-nuvem-item .emo-mini { padding: 0; gap: 4px; white-space: nowrap; }
+.emo-nuvem-item .emo-mini:hover { background: transparent; }
+.emo-nuvem-item .emo-mini-img { width: var(--tam); height: var(--tam); transition: transform .15s; }
+.emo-nuvem-item .emo-mini:hover .emo-mini-img { transform: scale(1.08); }
+.emo-nuvem-item .emo-mini-n { top: -2px; right: -6px; }
