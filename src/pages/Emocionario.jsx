@@ -315,30 +315,17 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   return (
     <div className="emo-pagina" ref={topo}>
       <header className="emo-cabeca">
-        <div>
-          <span className="rotulo">Seção escondida</span>
-          <h1 className="titulo-l">Emocionário</h1>
-          <p className="emo-sub">{semViuvas(de === 'livro' ? [livro.subtitulo, livro.autores?.join(' e ')].filter(Boolean).join(' · ') : 'Dê nome ao que você sentiu no sonho. Sorteie uma emoção e leia sobre ela.')}</p>
-        </div>
-        <button type="button" className="btn btn-azul btn-grande" onClick={sortear} disabled={!!girando}><Restaurar size={18} /> Sortear uma emoção</button>
+        <h1 className="emo-titulo">Emocionário</h1>
+        <button type="button" className="btn btn-azul" onClick={sortear} disabled={!!girando}><Restaurar size={16} /> Sortear uma emoção</button>
       </header>
 
-      {semLogin && (
-        <div className="painel emo-convite">
-          <div>
-            <strong>{semViuvas('Anote o que você sentiu no sonho')}</strong>
-            <p>{semViuvas('Crie sua conta no Sonhário para registrar seus sonhos ao acordar, anotar as emoções de cada um e levar tudo para a análise. O livro importado também passa a abrir em todos os seus aparelhos.')}</p>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="btn btn-azul" onClick={entrar}>Criar conta com Google</button>
-            <Link className="btn btn-linha" to="/">Conhecer o Sonhário</Link>
-          </div>
-        </div>
-      )}
-
-      <div className="vistas" role="tablist" aria-label="Fonte das emoções">
+      <div className="vistas emo-abas" role="tablist" aria-label="Fonte das emoções">
         <button type="button" role="tab" aria-selected={de === 'livro' || pedeLivro} className={'vista' + (de === 'livro' || pedeLivro ? ' ativa' : '')} onClick={() => navigate(base + '?de=livro')}>Livro Emocionário</button>
         <button type="button" role="tab" aria-selected={de === 'sonhario' && !pedeLivro} className={'vista' + (de === 'sonhario' && !pedeLivro ? ' ativa' : '')} onClick={() => trocar('sonhario')}>Do Sonhário</button>
+        <div className="emo-modo" role="group" aria-label="Modo de ver">
+          <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)} aria-label="Ver em nuvem" title="Nuvem"><Pontos size={15} /></button>
+          <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)} aria-label="Ver em cards" title="Cards"><Mural size={15} /></button>
+        </div>
       </div>
 
       {pedeLivro ? <ImportarLivro importar={importar} lendo={lendo} erro={erro} /> : (
@@ -358,13 +345,6 @@ export default function Emocionario({ base = '/app/emocionario' }) {
           {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
-            <div className="emo-grade-topo">
-              <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>As {lista.length} emoções</h2>
-              <div className="emo-modo" role="group" aria-label="Modo de ver">
-                <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)} aria-label="Ver em nuvem" title="Nuvem"><Pontos size={15} /></button>
-                <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)} aria-label="Ver em cards" title="Cards"><Mural size={15} /></button>
-              </div>
-            </div>
             {de === 'sonhario' && (
               <div className="emo-familias" role="group" aria-label="Filtrar por família">
                 <button type="button" className="emo-familia" aria-pressed={!familia} onClick={() => setFamilia(null)}>Todas</button>
@@ -398,6 +378,26 @@ export default function Emocionario({ base = '/app/emocionario' }) {
               </div>
             )}
           </section>
+
+          <p className="emo-rodape">
+            {semViuvas(de === 'livro'
+              ? [`${lista.length} emoções`, livro.subtitulo, livro.autores?.join(' e ')].filter(Boolean).join(' · ')
+              : `${lista.length} emoções · Dê nome ao que você sentiu no sonho: sorteie uma emoção e leia sobre ela.`)}
+            <span> · Seção escondida do Sonhário</span>
+          </p>
+
+          {semLogin && (
+            <div className="painel emo-convite">
+              <div>
+                <strong>{semViuvas('Anote o que você sentiu no sonho')}</strong>
+                <p>{semViuvas('Crie sua conta no Sonhário para registrar seus sonhos ao acordar, anotar as emoções de cada um e levar tudo para a análise. O livro importado também passa a abrir em todos os seus aparelhos.')}</p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button type="button" className="btn btn-azul" onClick={entrar}>Criar conta com Google</button>
+                <Link className="btn btn-linha" to="/">Conhecer o Sonhário</Link>
+              </div>
+            </div>
+          )}
 
           {de === 'livro' && <SobreOLivro livro={livro} remover={remover} naConta={naConta} />}
           {de === 'sonhario' && (

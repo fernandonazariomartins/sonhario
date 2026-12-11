@@ -554,3 +554,10 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-nuvem .emo-mini:hover .emo-mini-img { transform: scale(1.08); }
 .emo-modo button { padding: 0 9px; }
 @media (max-width: 800px) { .emo-nuvem { gap: 10px 4px; } .emo-nuvem .emo-mini { width: calc(var(--tam) * .8 + 26px); } .emo-nuvem .emo-mini-img { width: calc(var(--tam) * .8); height: calc(var(--tam) * .8); } }
+.emo-cabeca { align-items: center; }
+.emo-titulo { font-size: 26px; font-weight: 400; letter-spacing: -0.035em; line-height: 1.1; }
+.emo-abas { align-items: center; }
+.emo-abas .emo-modo { margin-left: auto; margin-bottom: 4px; }
+.emo-pagina { gap: 18px; }
+.emo-rodape { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.emo-rodape span { color: var(--subtle); }
