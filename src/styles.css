@@ -662,3 +662,5 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 @media (max-width: 800px) { .emo-nuvem-larga { padding: 0 6px; } }
 .emo-pagina { overflow-x: visible; }
 .emo-nuvem-larga { width: min(1700px, calc(100vw - 24px)); }
+.emo-familias { margin-top: 48px; }
+@media (max-width: 800px) { .emo-familias { margin-top: 28px; } }

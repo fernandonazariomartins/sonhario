@@ -394,7 +394,7 @@ function NuvemSolta({ itens, semente, tamanho, desenhar }) {
     const el = caixa.current;
     if (!el) return undefined;
     // Ocupa a largura da tela e quase toda a altura visível abaixo do cabeçalho.
-    const medir = () => setMedida({ w: Math.round(el.clientWidth), h: Math.round(Math.max(420, Math.min(900, window.innerHeight - 170))) });
+    const medir = () => setMedida({ w: Math.round(el.clientWidth), h: Math.round(Math.max(460, Math.min(1000, window.innerHeight - 140))) });
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
@@ -406,7 +406,7 @@ function NuvemSolta({ itens, semente, tamanho, desenhar }) {
   const base = itens.map((e) => ({ e, tam: tamanho(e) }));
   // Escala os círculos para a nuvem encher a área (no celular, a altura cresce à vontade).
   const areaBase = base.reduce((t, x) => t + (x.tam + 26) ** 2, 0) || 1;
-  const k = celular ? 0.74 : Math.min(1.7, Math.max(0.75, Math.sqrt((largura * alturaTela * 0.42) / areaBase)));
+  const k = celular ? 0.86 : Math.min(2.3, Math.max(0.8, Math.sqrt((largura * alturaTela * 0.56) / areaBase)));
   const comTam = base.map(({ e, tam }) => ({ e, tam: Math.round(tam * k) }));
   const chave = comTam.map((x) => x.e.id + ':' + x.tam).join(',');
   const { pos, altura } = useMemo(
@@ -416,7 +416,7 @@ function NuvemSolta({ itens, semente, tamanho, desenhar }) {
   );
   return (
     <div className="emo-nuvem-larga">
-      <div ref={caixa} className="emo-nuvem-solta" style={{ height: altura ? altura + 8 : 400 }}>
+      <div ref={caixa} className="emo-nuvem-solta" style={{ height: altura ? Math.max(altura + 8, celular ? 0 : alturaTela) : 400 }}>
         {largura > 0 && comTam.map(({ e, tam }) => {
           const p = pos[e.id];
           if (!p) return null;
