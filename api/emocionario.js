@@ -11,11 +11,12 @@ export default async function handler(req) {
   const e = EMOCOES.find((x) => x.id === id);
   const origem = `${req.headers.get('x-forwarded-proto') || 'https'}://${req.headers.get('host') || url.host}`;
 
-  const titulo = e ? `${e.nome} · Emocionário do Sonhário` : 'Emocionário · Que emoção ficou do seu sonho?';
+  const titulo = e ? `${e.nome} · Emocionário do Sonhário` : 'Emocionário · Como você está se sentindo?';
   const descricao = e
     ? e.oque.split(/(?<=\.)\s/)[0] + ' Leia sobre ela e veja em quais sonhos seus ela aparece.'
-    : '41 emoções, cada uma com uma obra de arte. Sorteie uma, leia sobre ela e dê nome ao que você sentiu no sonho. No Sonhário.';
-  const imagem = `${origem}/api/og-emocionario${e ? '?e=' + encodeURIComponent(e.id) : ''}`;
+    : '41 emoções, cada uma com uma obra de arte. Sorteie uma, leia sobre ela e dê nome ao que você sente. No Sonhário.';
+  // v: muda quando a arte muda, para o WhatsApp não reaproveitar a prévia antiga.
+  const imagem = `${origem}/api/og-emocionario?v=2${e ? '&e=' + encodeURIComponent(e.id) : ''}`;
   const endereco = `${origem}/emocionario${e ? '/' + e.id : ''}`;
 
   const metas = [
