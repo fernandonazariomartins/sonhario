@@ -275,9 +275,11 @@ function Imagem({ e, livroE, obra, mini, className }) {
 // imagens ao mesmo tempo); só então mostra o recorte.
 function ImagemObra({ e, obra, className }) {
   const [tentativa, setTentativa] = useState(0);
+  const [pronta, setPronta] = useState(false);
   if (tentativa > 2) return <IlustraEmocao id={e.id} cor={e.cor} className={className} />;
   const src = tentativa ? `${obra.img}?t=${tentativa}` : obra.img;
-  return <img src={src} alt="" decoding="async" className={className} onError={() => setTimeout(() => setTentativa((t) => t + 1), 600 * (tentativa + 1))} />;
+  // Só aparece depois de carregar: nada de ícone de imagem quebrada enquanto tenta de novo.
+  return <img src={src} alt="" decoding="async" className={className} style={{ opacity: pronta ? 1 : 0, transition: 'opacity .25s' }} onLoad={() => setPronta(true)} onError={() => { setPronta(false); setTimeout(() => setTentativa((t) => t + 1), 600 * (tentativa + 1)); }} />;
 }
 
 function CreditoObra({ obra }) {
@@ -504,14 +506,10 @@ export default function Emocionario({ base = '/app/emocionario' }) {
     <div className="emo-pagina" ref={topo}>
       <header className="emo-cabeca">
         <h1 className="emo-titulo">Emocionário</h1>
-        <button type="button" className="btn btn-azul" onClick={sortear} disabled={!!girando}><Restaurar size={16} /> Sortear uma emoção</button>
-      </header>
-
-      <div className={'emo-abas' + (temLivro ? ' vistas' : '')}>
         {temLivro && (
-          <div role="tablist" aria-label="Fonte das emoções" style={{ display: 'flex', gap: 2 }}>
-            <button type="button" role="tab" aria-selected={de === 'livro'} className={'vista' + (de === 'livro' ? ' ativa' : '')} onClick={() => navigate(base)}>Livro Emocionário</button>
-            <button type="button" role="tab" aria-selected={de === 'sonhario'} className={'vista' + (de === 'sonhario' ? ' ativa' : '')} onClick={() => trocar('sonhario')}>Do Sonhário</button>
+          <div role="tablist" aria-label="Fonte das emoções" className="emo-fontes">
+            <button type="button" role="tab" aria-selected={de === 'livro'} className={de === 'livro' ? 'ativa' : ''} onClick={() => navigate(base)}>Livro Emocionário</button>
+            <button type="button" role="tab" aria-selected={de === 'sonhario'} className={de === 'sonhario' ? 'ativa' : ''} onClick={() => trocar('sonhario')}>Do Sonhário</button>
           </div>
         )}
         <div className="emo-ferramentas">
@@ -539,8 +537,9 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)} aria-label="Ver em nuvem" title="Nuvem"><Pontos size={15} /></button>
             <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)} aria-label="Ver em cards" title="Cards"><Mural size={15} /></button>
           </div>
+          <button type="button" className="btn btn-azul" onClick={sortear} disabled={!!girando}><Restaurar size={16} /> <span className="emo-sortear-txt">Sortear uma emoção</span></button>
         </div>
-      </div>
+      </header>
 
       {pedeLivro ? <ImportarLivro importar={importar} lendo={lendo} erro={erro} voltar={() => navigate(base)} /> : (
         <>

@@ -623,3 +623,13 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-seus { border-top: 0; padding-top: 0; }
 .emo-nav { margin-top: 6px; }
 @media (max-width: 800px) { .emo-figura-fixa { position: static; } .emo-texto { padding: 18px 18px 20px; } .emo-leitura-abas { gap: 14px; overflow-x: auto; } .emo-leitura-abas button { white-space: nowrap; } }
+.emo-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.emo-cabeca .emo-ferramentas { margin: 0 0 0 auto; gap: 8px; }
+.emo-cabeca .emo-modo, .emo-cabeca .emo-icone { height: 40px; }
+.emo-cabeca .emo-icone { width: 40px; }
+.emo-cabeca .emo-modo button { height: 34px; }
+.emo-cabeca .btn { min-height: 40px; }
+.emo-fontes { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--cinza); }
+.emo-fontes button { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.emo-fontes button.ativa { background: #fff; color: var(--ink); font-weight: 800; box-shadow: 0 1px 2px rgba(20,30,40,.12); }
+@media (max-width: 640px) { .emo-cabeca .emo-ferramentas { margin-left: 0; width: 100%; } .emo-cabeca .btn-azul { margin-left: auto; } .emo-fontes { order: 3; } }
