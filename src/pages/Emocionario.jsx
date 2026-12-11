@@ -400,10 +400,10 @@ function NuvemSolta({ itens, semente, tamanho, desenhar }) {
     return () => ro.disconnect();
   }, []);
   const celular = largura > 0 && largura < 560;
-  const comTam = itens.map((e) => ({ e, tam: celular ? Math.round(tamanho(e) * 0.82) : tamanho(e) }));
+  const comTam = itens.map((e) => ({ e, tam: celular ? Math.round(tamanho(e) * 0.74) : tamanho(e) }));
   const chave = comTam.map((x) => x.e.id + ':' + x.tam).join(',');
   const { pos, altura } = useMemo(
-    () => arrumarNuvem(comTam.map(({ e, tam }) => ({ id: e.id, tam, rotulo: e.nome })), largura, semente, { folga: celular ? 3 : 6, letra: celular ? 6.6 : 7 }),
+    () => arrumarNuvem(comTam.map(({ e, tam }) => ({ id: e.id, tam, rotulo: e.nome })), largura, semente, { folga: celular ? 5 : 14, letra: celular ? 6.6 : 7 }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chave, largura, semente],
   );
@@ -597,7 +597,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
               <NuvemSolta
                 itens={embaralhar(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia), semente)}
                 semente={semente}
-                tamanho={(e) => Math.round(44 + sorte(semente, e.id) ** 2 * 48)}
+                tamanho={(e) => Math.round(50 + sorte(semente, e.id) ** 2 * 56)}
                 desenhar={(e, tam) => {
                   const livroE = de === 'livro' ? e : livroImgDe(e.id);
                   return (

@@ -21,7 +21,7 @@ export function arrumarNuvem(itens, largura, semente, { folga = 6, letra = 7 } =
     return { id: it.id, tam: it.tam, raio, dy: 10, x: 0, y: 0 };
   });
   const area = nos.reduce((t, n) => t + Math.PI * (n.raio + folga / 2) ** 2, 0);
-  const alturaAlvo = Math.max(area / largura / 0.78, 120);
+  const alturaAlvo = Math.max(area / largura / 0.62, 120);
   const cx = largura / 2, cy = alturaAlvo / 2;
   nos.forEach((n) => { n.x = cx + (rnd() - 0.5) * largura * 0.9; n.y = cy + (rnd() - 0.5) * alturaAlvo * 0.9; });
 
@@ -29,7 +29,7 @@ export function arrumarNuvem(itens, largura, semente, { folga = 6, letra = 7 } =
     const forca = 0.06 * (1 - passo / 420);
     for (const n of nos) {
       // Puxa para o centro, normalizado pela proporção da área: enche a largura toda.
-      n.x += ((cx - n.x) / largura) * alturaAlvo * forca;
+      n.x += ((cx - n.x) / largura) * alturaAlvo * forca * 0.45;
       n.y += (cy - n.y) * forca;
     }
     for (let i = 0; i < nos.length; i++) {
