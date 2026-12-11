@@ -389,31 +389,40 @@ function LeituraSonhario({ e, livroE, imgLivro, obra, ir, irLivro, sortear, fech
 // Mede a largura disponível e distribui as emoções soltas (lib/nuvem.js).
 function NuvemSolta({ itens, semente, tamanho, desenhar }) {
   const caixa = useRef(null);
-  const [largura, setLargura] = useState(0);
+  const [medida, setMedida] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const el = caixa.current;
     if (!el) return undefined;
-    const medir = () => setLargura(Math.round(el.clientWidth));
+    // Ocupa a largura da tela e quase toda a altura visível abaixo do cabeçalho.
+    const medir = () => setMedida({ w: Math.round(el.clientWidth), h: Math.round(Math.max(420, Math.min(900, window.innerHeight - 170))) });
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', medir);
+    return () => { ro.disconnect(); window.removeEventListener('resize', medir); };
   }, []);
+  const { w: largura, h: alturaTela } = medida;
   const celular = largura > 0 && largura < 560;
-  const comTam = itens.map((e) => ({ e, tam: celular ? Math.round(tamanho(e) * 0.74) : tamanho(e) }));
+  const base = itens.map((e) => ({ e, tam: tamanho(e) }));
+  // Escala os círculos para a nuvem encher a área (no celular, a altura cresce à vontade).
+  const areaBase = base.reduce((t, x) => t + (x.tam + 26) ** 2, 0) || 1;
+  const k = celular ? 0.74 : Math.min(1.7, Math.max(0.75, Math.sqrt((largura * alturaTela * 0.42) / areaBase)));
+  const comTam = base.map(({ e, tam }) => ({ e, tam: Math.round(tam * k) }));
   const chave = comTam.map((x) => x.e.id + ':' + x.tam).join(',');
   const { pos, altura } = useMemo(
-    () => arrumarNuvem(comTam.map(({ e, tam }) => ({ id: e.id, tam, rotulo: e.nome })), largura, semente, { folga: celular ? 5 : 14, letra: celular ? 6.6 : 7 }),
+    () => arrumarNuvem(comTam.map(({ e, tam }) => ({ id: e.id, tam, rotulo: e.nome })), largura, semente, { folga: celular ? 5 : 12, letra: celular ? 6.6 : 7, altura: celular ? 0 : alturaTela }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chave, largura, semente],
+    [chave, largura, alturaTela, semente],
   );
   return (
-    <div ref={caixa} className="emo-nuvem-solta" style={{ height: altura ? altura + 8 : 300 }}>
-      {largura > 0 && comTam.map(({ e, tam }) => {
-        const p = pos[e.id];
-        if (!p) return null;
-        return <div key={e.id} className="emo-nuvem-item" style={{ left: p.x, top: p.y - tam / 2 }}>{desenhar(e, tam)}</div>;
-      })}
+    <div className="emo-nuvem-larga">
+      <div ref={caixa} className="emo-nuvem-solta" style={{ height: altura ? altura + 8 : 400 }}>
+        {largura > 0 && comTam.map(({ e, tam }) => {
+          const p = pos[e.id];
+          if (!p) return null;
+          return <div key={e.id} className="emo-nuvem-item" style={{ left: p.x, top: p.y - tam / 2 }}>{desenhar(e, tam)}</div>;
+        })}
+      </div>
     </div>
   );
 }

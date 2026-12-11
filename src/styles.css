@@ -651,3 +651,14 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-nuvem-item .emo-mini-img { width: var(--tam); height: var(--tam); transition: transform .15s; }
 .emo-nuvem-item .emo-mini:hover .emo-mini-img { transform: scale(1.08); }
 .emo-nuvem-item .emo-mini-n { top: -2px; right: -6px; }
+.emo-nuvem-larga { width: 100vw; max-width: 1700px; position: relative; left: 50%; transform: translateX(-50%); padding: 0 28px; box-sizing: border-box; }
+.emo-pagina { overflow-x: clip; padding-top: 14px; gap: 12px; }
+.emo-cabeca { padding-bottom: 10px; gap: 8px 16px; }
+.emo-titulo { font-size: 22px; }
+.emo-cabeca .emo-modo, .emo-cabeca .emo-icone, .emo-cabeca .btn { min-height: 36px; height: 36px; }
+.emo-cabeca .emo-icone { width: 36px; }
+.emo-cabeca .emo-modo button { height: 30px; }
+.emo-nuvem-solta { margin: 6px 0 0; }
+@media (max-width: 800px) { .emo-nuvem-larga { padding: 0 6px; } }
+.emo-pagina { overflow-x: visible; }
+.emo-nuvem-larga { width: min(1700px, calc(100vw - 24px)); }
