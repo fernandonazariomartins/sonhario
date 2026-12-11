@@ -8,6 +8,7 @@ import { LinhaDoTempo, Calendario, contarPorAno, noPeriodo } from '../components
 import { semViuvas } from '../lib/tipografia.js';
 import { interpretar, casar } from '../lib/busca.js';
 import { ehSenha } from '../lib/laboratorio.js';
+import { ehPalavraEmocionario } from '../lib/emocionario.js';
 import Realce from '../components/Realce.jsx';
 import { RetratoTema } from '../components/Laboratorio.jsx';
 import { retratoDoTema } from '../lib/insights.js';
@@ -316,6 +317,8 @@ export default function Acervo() {
       navigate('/app/observacoes#laboratorio');
       return;
     }
+    // A palavra "emocionario" abre a seção escondida do Emocionário.
+    if (ehPalavraEmocionario(q)) { setBuscaLocal(''); navigate('/app/emocionario'); return; }
     setBuscaLocal(q);
     const novo = new URLSearchParams(params);
     if (q) novo.set('q', q); else novo.delete('q');

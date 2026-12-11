@@ -450,3 +450,56 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .ligado.anotacao { background: transparent; border: 1px solid var(--line-strong); }
 .ligado a { color: var(--ink); text-decoration: none; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ligado button { width: 26px; height: 26px; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; opacity: .6; cursor: pointer; }
+
+/* ——— Emocionário (seção escondida; o conteúdo vem do arquivo que a pessoa importa) ——— */
+.emo-pagina { width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 20px 56px; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 80px; }
+.emo-cabeca { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.emo-cabeca .titulo-l { margin-top: 6px; }
+.emo-sub { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+.emo-sorteio { display: flex; align-items: center; gap: 18px; padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow-pop); }
+.emo-sorteio-img { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; flex: none; display: block; }
+.emo-sorteio-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emo-sorteio strong { font-size: clamp(28px, 5vw, 44px); font-weight: 400; letter-spacing: -0.04em; transition: color .1s; }
+.emo-leitura { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #fff; box-shadow: var(--shadow-card); animation: emo-entra .35s ease-out; }
+@keyframes emo-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .emo-leitura { animation: none; } }
+.emo-leitura figure { margin: 0; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.emo-leitura figure img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.emo-leitura figcaption { font-size: 13px; color: var(--muted); }
+.emo-texto { padding: 24px 28px 26px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.emo-texto-topo { display: flex; align-items: center; justify-content: space-between; }
+.emo-texto-topo .btn-icone { width: 36px; height: 36px; }
+.emo-texto .leitura p { margin: 0 0 .7em; text-wrap: pretty; }
+.emo-texto .leitura .emo-pergunta { font-family: var(--sans); font-weight: 800; font-size: 17px; line-height: 1.35; letter-spacing: -0.01em; margin: 1.1em 0 .45em; }
+.emo-gancho { all: unset; font: inherit; cursor: pointer; font-weight: 700; color: var(--azul); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.emo-gancho:hover { color: var(--azul-hover); }
+.emo-gancho:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; border-radius: 3px; }
+.emo-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+.emo-nav .btn { flex: 1 1 auto; }
+.emo-grade-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.emo-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.emo-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.emo-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop); border-color: var(--line-strong); }
+.emo-card:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.emo-card.destaque { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
+.emo-card-img { display: block; aspect-ratio: 4 / 3; overflow: hidden; }
+.emo-card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emo-card-pe { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.emo-card-n { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--subtle); }
+.emo-card-pe strong { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.emo-card-autor { font-size: 12.5px; color: var(--muted); }
+.emo-sobre { padding: 22px; display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 22px; align-items: start; }
+.emo-sobre > img { width: 100%; height: auto; border-radius: 8px; box-shadow: var(--shadow-card); }
+.emo-sobre dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 14px; font-size: 14px; }
+.emo-sobre dt { color: var(--muted); }
+.emo-sobre dd { margin: 0; }
+.emo-nota { margin: 0 0 14px; font-size: 13px; line-height: 1.55; color: var(--muted); max-width: 640px; }
+@media (max-width: 800px) {
+  .emo-leitura { grid-template-columns: 1fr; }
+  .emo-leitura figure { padding: 14px; }
+  .emo-texto { padding: 18px 18px 20px; }
+  .emo-grade { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .emo-card-pe strong { font-size: 16px; }
+  .emo-sobre { grid-template-columns: 1fr; }
+  .emo-sobre > img { max-width: 160px; }
+}
