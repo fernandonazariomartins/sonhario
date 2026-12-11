@@ -81,8 +81,8 @@ async function cardGeral(logo) {
       marca(logo),
       h('div', { fontSize: 92, fontWeight: 400, letterSpacing: '-0.045em', lineHeight: 1, marginTop: 40 }, 'Emocionário'),
       h('div', { display: 'flex', flexDirection: 'column', fontFamily: 'Literata', fontStyle: 'italic', fontSize: 44, lineHeight: 1.18, color: '#0257AA', marginTop: 22 },
-        h('span', {}, 'Como você está'),
-        h('span', {}, 'se sentindo?')),
+        h('span', {}, 'O que você está'),
+        h('span', {}, 'sentindo hoje?')),
       h('div', { fontSize: 25, lineHeight: 1.45, color: '#5B6570', marginTop: 30 }, '41 emoções, cada uma com uma obra de arte. Sorteie uma e dê nome ao que você sente.')));
 }
 
