@@ -1,8 +1,10 @@
 // Emocionário: seção escondida, aberta digitando "emocionario" na busca do acervo.
 // O livro (textos e ilustrações) NÃO faz parte do Sonhário: quem tem o próprio arquivo .html
 // do Emocionário o importa, ele é lido aqui no navegador e fica guardado só neste aparelho
-// (IndexedDB). Nada vai para o servidor nem para o repositório.
+// (IndexedDB) e, com conta, numa cópia privada da própria conta (veja abaixo), para abrir
+// em qualquer aparelho. O conteúdo do livro nunca entra no repositório nem fica público.
 import { normalizar } from './coresTema.js';
+import { supabase } from './supabase.js';
 
 const PALAVRA = 'emocionario';
 export const ehPalavraEmocionario = (texto) => normalizar(String(texto || '')).replace(/[^a-z]/g, '') === PALAVRA;
@@ -28,6 +30,29 @@ async function loja(modo, fn) {
 export const lerLivro = () => loja('readonly', (s) => s.get('atual')).catch(() => null);
 export const guardarLivro = (livro) => loja('readwrite', (s) => s.put(livro, 'atual'));
 export const apagarLivro = () => loja('readwrite', (s) => s.delete('atual'));
+
+/* ---------- cópia privada na conta ---------- */
+// Bucket privado "emocionario", uma pasta por pessoa: só a própria conta lê e escreve.
+const BUCKET = 'emocionario';
+const caminho = (uid) => uid + '/livro.json';
+
+export async function lerDaConta(usuario) {
+  if (!usuario || !supabase?.storage) return null;
+  const { data, error } = await supabase.storage.from(BUCKET).download(caminho(usuario.id));
+  if (error || !data) return null;
+  try { return JSON.parse(await data.text()); } catch { return null; }
+}
+export async function guardarNaConta(usuario, livro) {
+  if (!usuario || !supabase?.storage) return false;
+  const blob = new Blob([JSON.stringify(livro)], { type: 'application/json' });
+  const { error } = await supabase.storage.from(BUCKET).upload(caminho(usuario.id), blob, { upsert: true, contentType: 'application/json' });
+  if (error) throw error;
+  return true;
+}
+export async function apagarDaConta(usuario) {
+  if (!usuario || !supabase?.storage) return;
+  await supabase.storage.from(BUCKET).remove([caminho(usuario.id)]);
+}
 
 /* ---------- ler o arquivo ---------- */
 const limpo = (t) => String(t || '').replace(/\s+/g, ' ').trim();

@@ -503,3 +503,17 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
   .emo-sobre { grid-template-columns: 1fr; }
   .emo-sobre > img { max-width: 160px; }
 }
+.emo-card-cor { position: relative; display: flex; align-items: flex-end; aspect-ratio: 4 / 3; padding: 14px; overflow: hidden; }
+.emo-card-forma { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; right: -16%; top: -22%; }
+.emo-card-forma.grande { width: 58%; right: auto; left: 50%; top: 50%; transform: translate(-50%, -58%); }
+.emo-card-nome { position: relative; font-size: 26px; font-weight: 400; letter-spacing: -0.04em; line-height: 1; }
+.emo-figura-cor { position: relative; min-height: 340px; align-items: center; overflow: hidden; }
+.emo-figura-nome { position: relative; font-size: clamp(40px, 6vw, 72px); font-weight: 400; letter-spacing: -0.045em; line-height: 1; margin-top: auto; align-self: flex-start; }
+.emo-figura-cor figcaption { position: relative; align-self: flex-start; }
+.emo-anotar { border: 1px solid; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.emo-anotar p { margin: 0 0 6px; font-family: var(--serif); font-size: 17px; line-height: 1.5; }
+.emo-vizinhas { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.emo-importar, .emo-indica { padding: 20px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.emo-importar > div, .emo-indica > div:first-child { flex: 1 1 360px; }
+.emo-importar p, .emo-indica p { margin: 6px 0 0; line-height: 1.6; color: var(--ink); max-width: 640px; }
+@media (max-width: 800px) { .emo-figura-cor { min-height: 220px; } .emo-card-nome { font-size: 21px; } }

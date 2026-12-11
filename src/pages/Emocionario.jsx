@@ -1,30 +1,43 @@
-// Emocionário (/app/emocionario): seção escondida. Os textos e as ilustrações vêm do arquivo
-// do livro que a própria pessoa importa; ficam só neste aparelho (veja lib/emocionario.js).
+// Emocionário (/app/emocionario): seção escondida, aberta pela busca do acervo.
+// Duas fontes, em abas:
+// - "Do Sonhário": textos originais (lib/emocoesSonhario.js), visíveis para todos.
+// - "Livro": o arquivo do Emocionário que a própria pessoa importou. Fica neste aparelho e numa
+//   cópia privada da conta dela; nunca no repositório nem para outras pessoas.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useEstado } from '../lib/estado.jsx';
-import { lerLivro, guardarLivro, apagarLivro, lerArquivo } from '../lib/emocionario.js';
+import { lerLivro, guardarLivro, apagarLivro, lerArquivo, lerDaConta, guardarNaConta, apagarDaConta } from '../lib/emocionario.js';
+import { EMOCOES, FAMILIAS, porId } from '../lib/emocoesSonhario.js';
+import { amazon } from '../lib/amazon.js';
 import { semViuvas } from '../lib/tipografia.js';
-import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar } from '../components/Icones.jsx';
+import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic } from '../components/Icones.jsx';
 
+const ASIN_LIVRO = '8543106591'; // Emocionário, Sextante, 2018 (ISBN 978-85-431-0659-5)
 const tinta = (cor, pct = 12) => `color-mix(in srgb, ${cor} ${pct}%, #fff)`;
 // semViuvas apara as pontas; aqui o espaço antes de uma ligação precisa ficar.
 const comEspacos = (t) => { const m = t.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[2] ? m[1] + semViuvas(m[2]) + m[3] : t; };
+
+// Emoções do Sonhário no mesmo formato de lista que as do livro.
+const DO_SONHARIO = EMOCOES.map((x, i) => {
+  const f = FAMILIAS[x.familia];
+  return { ...x, n: i + 1, cor: f.cor, corTexto: f.cor, familiaNome: f.nome };
+});
+
+/* ---------- livro ---------- */
 
 function Paragrafo({ p, cor, ir }) {
   return (
     <p className={p.pergunta ? 'emo-pergunta' : undefined} style={p.pergunta ? { color: cor } : undefined}>
       {p.partes.map((x, i) => {
         if (x.ir) return <button key={i} type="button" className="emo-gancho" onClick={() => ir(x.ir)}>{x.t}</button>;
-        if (x.livro) return <em key={i}>{x.t}</em>;
-        if (x.enfase) return <em key={i}>{x.t}</em>;
+        if (x.livro || x.enfase) return <em key={i}>{x.t}</em>;
         return <span key={i}>{comEspacos(x.t)}</span>;
       })}
     </p>
   );
 }
 
-function Card({ e, onClick, destaque }) {
+function CardLivro({ e, onClick, destaque }) {
   return (
     <button type="button" className={'emo-card' + (destaque ? ' destaque' : '')} onClick={onClick} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
       <span className="emo-card-img" style={{ background: tinta(e.cor) }}>
@@ -39,37 +52,43 @@ function Card({ e, onClick, destaque }) {
   );
 }
 
-function Leitura({ e, livro, ir, sortear, fechar }) {
-  const i = livro.emocoes.findIndex((x) => x.id === e.id);
-  const ant = livro.emocoes[i - 1], prox = livro.emocoes[i + 1];
+function Navegacao({ lista, e, ir, sortear }) {
+  const i = lista.findIndex((x) => x.id === e.id);
+  const ant = lista[i - 1], prox = lista[i + 1];
+  return (
+    <div className="emo-nav">
+      <button type="button" className="btn btn-linha" disabled={!ant} onClick={() => ant && ir(ant.id)}><Voltar size={16} /> {ant ? ant.nome : 'Início'}</button>
+      <button type="button" className="btn btn-azul" onClick={sortear}><Restaurar size={16} /> Sortear outra</button>
+      <button type="button" className="btn btn-linha" disabled={!prox} onClick={() => prox && ir(prox.id)}>{prox ? prox.nome : 'Fim'} <Avancar size={16} /></button>
+    </div>
+  );
+}
+
+function LeituraLivro({ e, livro, ir, sortear, fechar }) {
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
       <figure style={{ background: tinta(e.cor) }}>
         <img src={e.ilustracao} alt={'Ilustração de ' + e.ilustrador + ' para ' + e.nome} />
-        <figcaption>Ilustração de {e.ilustrador}</figcaption>
+        <figcaption>Ilustração de {e.ilustrador} · {livro.titulo}</figcaption>
       </figure>
       <div className="emo-texto">
         <div className="emo-texto-topo">
-          <span className="rotulo">{e.n} de {livro.emocoes.length}</span>
+          <span className="rotulo">{e.n} de {livro.emocoes.length} · do livro</span>
           <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar aos cards"><Fechar size={16} /></button>
         </div>
         <h2 className="titulo-l" style={{ color: e.corTexto }}>{e.nome}</h2>
         <div className="leitura">
           {e.paragrafos.map((p, k) => <Paragrafo key={k} p={p} cor={e.corTexto} ir={ir} />)}
         </div>
-        <div className="emo-nav">
-          <button type="button" className="btn btn-linha" disabled={!ant} onClick={() => ant && ir(ant.id)}><Voltar size={16} /> {ant ? ant.nome : 'Início'}</button>
-          <button type="button" className="btn btn-azul" onClick={sortear}><Restaurar size={16} /> Sortear outra</button>
-          <button type="button" className="btn btn-linha" disabled={!prox} onClick={() => prox && ir(prox.id)}>{prox ? prox.nome : 'Fim'} <Avancar size={16} /></button>
-        </div>
+        <Navegacao lista={livro.emocoes} e={e} ir={ir} sortear={sortear} />
       </div>
     </article>
   );
 }
 
-function SobreOLivro({ livro, remover }) {
+function SobreOLivro({ livro, remover, naConta }) {
   const ilustradores = [...new Set(livro.emocoes.map((e) => e.ilustrador).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const edicao = [livro.cidade, livro.editora, livro.ano].filter(Boolean);
+  const edicao = livro.editora ? `${livro.editora}, ${livro.cidade}, ${livro.ano}` : '';
   return (
     <section className="painel emo-sobre" aria-label="Sobre o livro">
       {livro.capa && <img src={livro.capa} alt={'Capa do livro ' + livro.titulo} />}
@@ -77,48 +96,143 @@ function SobreOLivro({ livro, remover }) {
         <span className="rotulo">Sobre o livro</span>
         <h2 style={{ fontSize: 24, fontWeight: 400, letterSpacing: '-0.03em', margin: '6px 0 10px' }}>{livro.titulo}{livro.subtitulo && <span style={{ color: 'var(--muted)' }}>: {livro.subtitulo}</span>}</h2>
         <dl>
-          {livro.autores.length > 0 && <><dt>Textos</dt><dd>{livro.autores.join(' e ')}</dd></>}
+          {livro.autores?.length > 0 && <><dt>Textos</dt><dd>{livro.autores.join(' e ')}</dd></>}
           {livro.original && <><dt>Título original</dt><dd><em>{livro.original}</em></dd></>}
           {livro.traducao && <><dt>Tradução</dt><dd>{livro.traducao}</dd></>}
-          {edicao.length > 0 && <><dt>Edição brasileira</dt><dd>{edicao.length === 3 ? `${edicao[1]}, ${edicao[0]}, ${edicao[2]}` : edicao.join(', ')}</dd></>}
+          {edicao && <><dt>Edição brasileira</dt><dd>{edicao}</dd></>}
           {livro.isbn && <><dt>ISBN</dt><dd>{livro.isbn}</dd></>}
           {ilustradores.length > 0 && <><dt>Ilustrações</dt><dd>{semViuvas(ilustradores.join(', '))}</dd></>}
         </dl>
         <p className="emo-nota">
-          {semViuvas('Textos e ilustrações pertencem aos autores, aos ilustradores e à editora. O Sonhário só abre o arquivo que você importou: ele fica guardado neste aparelho e não vai para nenhum servidor.')}
+          {semViuvas('Textos e ilustrações pertencem aos autores, aos ilustradores e à editora. Esta aba mostra o arquivo que você importou, guardado neste aparelho' + (naConta ? ' e numa cópia privada da sua conta, que só você acessa.' : '.'))}
         </p>
-        <button type="button" className="btn btn-linha" onClick={remover}><Lixo size={16} /> Remover do aparelho</button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <a className="btn btn-preto" href={amazon(ASIN_LIVRO)} target="_blank" rel="noopener noreferrer sponsored">Ver o livro na Amazon</a>
+          <button type="button" className="btn btn-linha" onClick={remover}><Lixo size={16} /> Remover o livro</button>
+        </div>
       </div>
     </section>
   );
 }
 
+function ImportarLivro({ importar, lendo, erro }) {
+  const campo = useRef(null);
+  return (
+    <div className="painel emo-importar">
+      <div>
+        <strong>Abrir o seu Emocionário</strong>
+        <p>{semViuvas('Se você tem o arquivo .html do livro, escolha-o aqui uma vez: cada emoção vira um card com a ilustração original. Com a conta, ele abre em qualquer aparelho seu.')}</p>
+        {erro && <p style={{ color: 'var(--danger)' }}>{erro}</p>}
+      </div>
+      <input ref={campo} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => { importar(e.target.files?.[0]); e.target.value = ''; }} />
+      <button type="button" className="btn btn-linha" disabled={lendo} onClick={() => campo.current?.click()}><Importar size={16} /> {lendo ? 'Lendo o livro…' : 'Escolher o arquivo'}</button>
+    </div>
+  );
+}
+
+/* ---------- do Sonhário ---------- */
+
+function CardSonhario({ e, onClick, destaque }) {
+  return (
+    <button type="button" className={'emo-card' + (destaque ? ' destaque' : '')} onClick={onClick} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
+      <span className="emo-card-cor" style={{ background: tinta(e.cor, 14), color: e.cor }}>
+        <span className="emo-card-forma" aria-hidden="true" style={{ background: tinta(e.cor, 30) }} />
+        <span className="emo-card-nome">{e.nome}</span>
+      </span>
+      <span className="emo-card-pe">
+        <span className="emo-card-n">{String(e.n).padStart(2, '0')}</span>
+        <span className="emo-card-autor">Família: {e.familiaNome}</span>
+      </span>
+    </button>
+  );
+}
+
+function LeituraSonhario({ e, ir, sortear, fechar }) {
+  const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
+  return (
+    <article className="emo-leitura" style={{ '--c': e.cor }}>
+      <figure className="emo-figura-cor" style={{ background: tinta(e.cor, 14) }}>
+        <span className="emo-card-forma grande" aria-hidden="true" style={{ background: tinta(e.cor, 30) }} />
+        <span className="emo-figura-nome" style={{ color: e.cor }}>{e.nome}</span>
+        <figcaption>Família: {e.familiaNome}</figcaption>
+      </figure>
+      <div className="emo-texto">
+        <div className="emo-texto-topo">
+          <span className="rotulo">{e.n} de {DO_SONHARIO.length} · do Sonhário</span>
+          <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar aos cards"><Fechar size={16} /></button>
+        </div>
+        <h2 className="titulo-l" style={{ color: e.cor }}>{e.nome}</h2>
+        <div className="leitura">
+          <p>{semViuvas(e.oque)}</p>
+          <p className="emo-pergunta" style={{ color: e.cor }}>No corpo</p>
+          <p>{semViuvas(e.corpo)}</p>
+          <p className="emo-pergunta" style={{ color: e.cor }}>Nos sonhos</p>
+          <p>{semViuvas(e.sonho)}</p>
+        </div>
+        <div className="emo-anotar" style={{ borderColor: tinta(e.cor, 40), background: tinta(e.cor, 6) }}>
+          <span className="rotulo-forte" style={{ color: e.cor }}>Para anotar</span>
+          <p>{semViuvas(e.pergunta)}</p>
+          <Link className="btn btn-linha" to="/app"><Mic size={16} /> Registrar um sonho</Link>
+        </div>
+        {vizinhas.length > 0 && (
+          <p className="emo-vizinhas">Emoções vizinhas: {vizinhas.map((v, k) => (
+            <span key={v.id}>{k > 0 && ', '}<button type="button" className="emo-gancho" onClick={() => ir(v.id)}>{v.nome.toLowerCase()}</button></span>
+          ))}</p>
+        )}
+        <Navegacao lista={DO_SONHARIO} e={e} ir={ir} sortear={sortear} />
+      </div>
+    </article>
+  );
+}
+
+/* ---------- página ---------- */
+
 export default function Emocionario() {
-  const { avisar } = useEstado();
+  const { avisar, usuario } = useEstado();
   const { id } = useParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
   const [livro, setLivro] = useState(undefined);
+  const [naConta, setNaConta] = useState(false);
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(false);
   const [girando, setGirando] = useState(null);
-  const campo = useRef(null);
   const topo = useRef(null);
 
-  useEffect(() => { lerLivro().then((l) => setLivro(l || null)); }, []);
+  // Primeiro o aparelho; se não houver, a cópia da conta (e ela fica guardada aqui também).
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const local = await lerLivro();
+      if (local && vivo) setLivro(local);
+      const daConta = usuario ? await lerDaConta(usuario) : null;
+      if (!vivo) return;
+      setNaConta(!!daConta);
+      if (!local && daConta) { setLivro(daConta); guardarLivro(daConta).catch(() => {}); }
+      else if (!local) setLivro(null);
+      // Importado antes, neste aparelho, sem cópia na conta: sobe agora.
+      if (local && usuario && !daConta) guardarNaConta(usuario, local).then(() => vivo && setNaConta(true)).catch(() => {});
+    })();
+    return () => { vivo = false; };
+  }, [usuario]);
 
-  const atual = livro && id ? livro.emocoes.find((e) => e.id === id) : null;
+  const temLivro = !!livro;
+  const de = params.get('de') === 'sonhario' || !temLivro ? 'sonhario' : 'livro';
+  const lista = de === 'livro' ? livro.emocoes : DO_SONHARIO;
+  const atual = id ? lista.find((e) => e.id === id) : null;
+  const sufixo = de === 'sonhario' && temLivro ? '?de=sonhario' : '';
 
   const ir = useCallback((alvo) => {
-    navigate('/app/emocionario/' + alvo);
+    navigate('/app/emocionario/' + alvo + sufixo);
     requestAnimationFrame(() => topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  }, [navigate]);
+  }, [navigate, sufixo]);
+  const fechar = useCallback(() => navigate('/app/emocionario' + sufixo), [navigate, sufixo]);
+  const trocar = (fonte) => navigate('/app/emocionario' + (fonte === 'sonhario' && temLivro ? '?de=sonhario' : ''));
 
   const sortear = useCallback(() => {
-    if (!livro || girando) return;
-    const lista = livro.emocoes;
+    if (girando) return;
     const alvo = lista[Math.floor(Math.random() * lista.length)];
-    const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduzir) { ir(alvo.id); return; }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { ir(alvo.id); return; }
     let passo = 0;
     const total = 16;
     const girar = () => {
@@ -129,21 +243,20 @@ export default function Emocionario() {
       setTimeout(girar, 40 + passo * passo * 1.6);
     };
     girar();
-  }, [livro, girando, ir]);
+  }, [lista, girando, ir]);
 
-  // Setas do teclado trocam de emoção na leitura.
   useEffect(() => {
     if (!atual) return;
     const tecla = (ev) => {
       if (ev.altKey || ev.ctrlKey || ev.metaKey || /^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) return;
-      const i = livro.emocoes.findIndex((x) => x.id === atual.id);
-      if (ev.key === 'ArrowRight' && livro.emocoes[i + 1]) ir(livro.emocoes[i + 1].id);
-      if (ev.key === 'ArrowLeft' && livro.emocoes[i - 1]) ir(livro.emocoes[i - 1].id);
-      if (ev.key === 'Escape') navigate('/app/emocionario');
+      const i = lista.findIndex((x) => x.id === atual.id);
+      if (ev.key === 'ArrowRight' && lista[i + 1]) ir(lista[i + 1].id);
+      if (ev.key === 'ArrowLeft' && lista[i - 1]) ir(lista[i - 1].id);
+      if (ev.key === 'Escape') fechar();
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [atual, livro, ir, navigate]);
+  }, [atual, lista, ir, fechar]);
 
   const importar = async (arquivo) => {
     if (!arquivo) return;
@@ -152,73 +265,87 @@ export default function Emocionario() {
       const novo = await lerArquivo(arquivo);
       await guardarLivro(novo);
       setLivro(novo);
-      avisar(`Emocionário aberto neste aparelho: ${novo.emocoes.length} emoções.`);
+      navigate('/app/emocionario');
+      let nuvem = false;
+      try { nuvem = await guardarNaConta(usuario, novo); } catch { /* fica só no aparelho */ }
+      setNaConta(nuvem);
+      avisar(`Livro aberto: ${novo.emocoes.length} emoções` + (nuvem ? ', guardado na sua conta.' : ', neste aparelho.'));
     } catch (e) {
       setErro(e.message || 'Não consegui ler o arquivo.');
-    } finally { setLendo(false); if (campo.current) campo.current.value = ''; }
+    } finally { setLendo(false); }
   };
 
   const remover = async () => {
-    await apagarLivro();
-    setLivro(null);
+    await apagarLivro().catch(() => {});
+    await apagarDaConta(usuario).catch(() => {});
+    setLivro(null); setNaConta(false);
     navigate('/app/emocionario');
-    avisar('Emocionário removido deste aparelho.');
+    avisar('Livro removido deste aparelho e da sua conta.');
   };
 
   if (livro === undefined) return <div className="emo-pagina"><p style={{ color: 'var(--muted)' }}>Carregando…</p></div>;
 
-  if (!livro) {
-    return (
-      <div className="emo-pagina">
-        <span className="rotulo">Seção escondida</span>
-        <h1 className="titulo-l">Emocionário</h1>
-        <div className="painel" style={{ padding: 24, maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <p style={{ margin: 0, lineHeight: 1.6 }}>
-            {semViuvas('Esta seção abre o seu arquivo do Emocionário (o .html do livro) aqui dentro do Sonhário: cada emoção vira um card com a ilustração dela, e dá para sortear uma e ler sobre ela.')}
-          </p>
-          <p style={{ margin: 0, lineHeight: 1.6, color: 'var(--muted)', fontSize: 14 }}>
-            {semViuvas('O arquivo é lido no navegador e fica guardado só neste aparelho. Em outro aparelho, importe de novo.')}
-          </p>
-          <input ref={campo} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => importar(e.target.files?.[0])} />
-          <div><button type="button" className="btn btn-azul btn-grande" disabled={lendo} onClick={() => campo.current?.click()}><Importar size={18} /> {lendo ? 'Lendo o livro…' : 'Escolher o arquivo'}</button></div>
-          {erro && <p style={{ margin: 0, color: 'var(--danger)' }}>{erro}</p>}
-        </div>
-      </div>
-    );
-  }
+  const pedeLivro = !temLivro && params.get('de') === 'livro';
 
   return (
     <div className="emo-pagina" ref={topo}>
       <header className="emo-cabeca">
         <div>
           <span className="rotulo">Seção escondida</span>
-          <h1 className="titulo-l">{livro.titulo}</h1>
-          {livro.subtitulo && <p className="emo-sub">{livro.subtitulo}{livro.autores.length > 0 && <> · {livro.autores.join(' e ')}</>}</p>}
+          <h1 className="titulo-l">Emocionário</h1>
+          <p className="emo-sub">{semViuvas(de === 'livro' ? [livro.subtitulo, livro.autores?.join(' e ')].filter(Boolean).join(' · ') : 'Dê nome ao que você sentiu no sonho. Sorteie uma emoção e leia sobre ela.')}</p>
         </div>
         <button type="button" className="btn btn-azul btn-grande" onClick={sortear} disabled={!!girando}><Restaurar size={18} /> Sortear uma emoção</button>
       </header>
 
-      {girando && (
-        <div className="emo-sorteio" style={{ '--c': girando.cor }} aria-live="polite">
-          <span className="emo-sorteio-img" style={{ background: tinta(girando.cor) }}><img src={girando.miniatura || girando.ilustracao} alt="" /></span>
-          <strong style={{ color: girando.corTexto }}>{girando.nome}</strong>
-        </div>
+      <div className="vistas" role="tablist" aria-label="Fonte das emoções">
+        <button type="button" role="tab" aria-selected={de === 'livro' || pedeLivro} className={'vista' + (de === 'livro' || pedeLivro ? ' ativa' : '')} onClick={() => navigate('/app/emocionario?de=livro')}>Livro Emocionário</button>
+        <button type="button" role="tab" aria-selected={de === 'sonhario' && !pedeLivro} className={'vista' + (de === 'sonhario' && !pedeLivro ? ' ativa' : '')} onClick={() => trocar('sonhario')}>Do Sonhário</button>
+      </div>
+
+      {pedeLivro ? <ImportarLivro importar={importar} lendo={lendo} erro={erro} /> : (
+        <>
+          {girando && (
+            <div className="emo-sorteio" aria-live="polite">
+              {de === 'livro'
+                ? <span className="emo-sorteio-img" style={{ background: tinta(girando.cor) }}><img src={girando.miniatura || girando.ilustracao} alt="" /></span>
+                : <span className="emo-sorteio-img" style={{ background: tinta(girando.cor, 30) }} />}
+              <strong style={{ color: girando.corTexto }}>{girando.nome}</strong>
+            </div>
+          )}
+
+          {atual && !girando && (de === 'livro'
+            ? <LeituraLivro e={atual} livro={livro} ir={ir} sortear={sortear} fechar={fechar} />
+            : <LeituraSonhario e={atual} ir={ir} sortear={sortear} fechar={fechar} />)}
+          {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to="/app/emocionario">Ver todas</Link></p>}
+
+          <section aria-label="As emoções">
+            <div className="emo-grade-topo">
+              <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>As {lista.length} emoções</h2>
+              <span style={{ color: 'var(--muted)', fontSize: 13 }}>{de === 'livro' ? 'na ordem do livro' : 'por família'}</span>
+            </div>
+            <div className="emo-grade">
+              {de === 'livro'
+                ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
+                : lista.map((e) => <CardSonhario key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
+            </div>
+          </section>
+
+          {de === 'livro' && <SobreOLivro livro={livro} remover={remover} naConta={naConta} />}
+          {de === 'sonhario' && (
+            <section className="painel emo-indica">
+              <div>
+                <span className="rotulo">Leitura indicada</span>
+                <p><strong>Emocionário: diga o que você sente</strong>, de Cristina Núñez Pereira e Rafael R. Valcárcel (Sextante, 2018). {semViuvas('Um dicionário ilustrado de emoções, escrito para crianças e muito útil para adultos que querem dar nome ao que sentem.')}</p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <a className="btn btn-preto" href={amazon(ASIN_LIVRO)} target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a>
+                {!temLivro && <button type="button" className="btn btn-linha" onClick={() => navigate('/app/emocionario?de=livro')}><Importar size={16} /> Tenho o arquivo</button>}
+              </div>
+            </section>
+          )}
+        </>
       )}
-
-      {atual && !girando && <Leitura e={atual} livro={livro} ir={ir} sortear={sortear} fechar={() => navigate('/app/emocionario')} />}
-      {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está no livro. <Link to="/app/emocionario">Ver todas</Link></p>}
-
-      <section aria-label="As emoções do livro">
-        <div className="emo-grade-topo">
-          <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>As {livro.emocoes.length} emoções</h2>
-          <span style={{ color: 'var(--muted)', fontSize: 13 }}>na ordem do livro</span>
-        </div>
-        <div className="emo-grade">
-          {livro.emocoes.map((e) => <Card key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
-        </div>
-      </section>
-
-      <SobreOLivro livro={livro} remover={remover} />
     </div>
   );
 }

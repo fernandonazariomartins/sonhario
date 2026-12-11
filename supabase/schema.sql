@@ -999,3 +999,23 @@ begin
 end $$;
 revoke all on function public.painel_admin_membros() from public, anon;
 grant execute on function public.painel_admin_membros() to authenticated;
+
+-- 11. Emocionário (seção escondida) -------------------------------------------
+-- Cópia privada do arquivo do livro que a própria pessoa importou, para abrir em
+-- qualquer aparelho com a conta dela. Uma pasta por pessoa; ninguém mais lê.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('emocionario', 'emocionario', false, 41943040, array['application/json'])
+on conflict (id) do nothing;
+
+drop policy if exists "emocionario: ler o meu" on storage.objects;
+create policy "emocionario: ler o meu" on storage.objects
+  for select using (bucket_id = 'emocionario' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "emocionario: enviar o meu" on storage.objects;
+create policy "emocionario: enviar o meu" on storage.objects
+  for insert with check (bucket_id = 'emocionario' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "emocionario: trocar o meu" on storage.objects;
+create policy "emocionario: trocar o meu" on storage.objects
+  for update using (bucket_id = 'emocionario' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "emocionario: apagar o meu" on storage.objects;
+create policy "emocionario: apagar o meu" on storage.objects
+  for delete using (bucket_id = 'emocionario' and (storage.foldername(name))[1] = auth.uid()::text);
