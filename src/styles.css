@@ -604,3 +604,22 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-menu button:hover { background: var(--cinza); }
 .emo-menu button[aria-checked="true"] { font-weight: 800; color: var(--azul); }
 .emo-menu .emo-menu-livro { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; color: var(--muted); font-weight: 600; }
+.emo-leitura { align-items: stretch; }
+.emo-leitura figure { justify-content: flex-start; }
+.emo-figura-fixa { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 10px; }
+.emo-figura-fixa img, .emo-figura-fixa svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+.emo-texto { gap: 14px; padding: 26px 30px 26px; }
+.emo-leitura-abas { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-top: -2px; }
+.emo-leitura-abas button { border: 0; background: transparent; padding: 8px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 14px; font-weight: 700; color: var(--muted); }
+.emo-leitura-abas button:hover { color: var(--ink); }
+.emo-aba { display: flex; flex-direction: column; gap: 14px; animation: emo-entra .25s ease-out; }
+.emo-lead { margin: 0; font-family: var(--serif); font-size: 18px; line-height: 1.6; }
+.emo-anotar { background: #fff; }
+.emo-vizinhas { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.emo-vizinhas > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.emo-chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.emo-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: block; }
+.emo-chip:hover { border-color: var(--c); }
+.emo-seus { border-top: 0; padding-top: 0; }
+.emo-nav { margin-top: 6px; }
+@media (max-width: 800px) { .emo-figura-fixa { position: static; } .emo-texto { padding: 18px 18px 20px; } .emo-leitura-abas { gap: 14px; overflow-x: auto; } .emo-leitura-abas button { white-space: nowrap; } }

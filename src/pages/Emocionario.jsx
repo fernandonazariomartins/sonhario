@@ -183,11 +183,16 @@ function Navegacao({ lista, e, ir, sortear }) {
 }
 
 function LeituraLivro({ e, livro, ir, sortear, fechar }) {
+  const [aba, setAba] = useState('texto');
+  useEffect(() => setAba('texto'), [e.id]);
+  const n = useContagem(e.id, e.nome);
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
       <figure style={{ background: tinta(e.cor) }}>
-        <img src={e.ilustracao} alt={'Ilustração de ' + e.ilustrador + ' para ' + e.nome} />
-        <figcaption>Ilustração de {e.ilustrador} · {livro.titulo}</figcaption>
+        <div className="emo-figura-fixa">
+          <img src={e.ilustracao} alt={'Ilustração de ' + e.ilustrador + ' para ' + e.nome} />
+          <figcaption>Ilustração de {e.ilustrador} · {livro.titulo}</figcaption>
+        </div>
       </figure>
       <div className="emo-texto">
         <div className="emo-texto-topo">
@@ -195,8 +200,9 @@ function LeituraLivro({ e, livro, ir, sortear, fechar }) {
           <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar aos cards"><Fechar size={16} /></button>
         </div>
         <h2 className="titulo-l" style={{ color: e.corTexto }}>{e.nome}</h2>
-        <TextoLivro paragrafos={e.paragrafos} cor={e.corTexto} ir={ir} />
-        <SeusSonhos id={e.id} nome={e.nome} cor={e.corTexto} />
+        <Abas abas={[['texto', 'Texto do livro'], ['sonhos', 'Seus sonhos' + (n ? ` · ${n}` : '')]]} aba={aba} setAba={setAba} cor={e.corTexto} />
+        {aba === 'texto' ? <div className="emo-aba"><TextoLivro paragrafos={e.paragrafos} cor={e.corTexto} ir={ir} /></div>
+          : <div className="emo-aba"><SeusSonhos id={e.id} nome={e.nome} cor={e.corTexto} /></div>}
         <Navegacao lista={livro.emocoes} e={e} ir={ir} sortear={sortear} />
       </div>
     </article>
@@ -291,53 +297,84 @@ function CardSonhario({ e, livroE, obra, onClick, destaque }) {
   );
 }
 
+// Abas da coluna de leitura: cada uma mostra uma coisa só, para o texto não embolar.
+function Abas({ abas, aba, setAba, cor }) {
+  return (
+    <div className="emo-leitura-abas" role="tablist">
+      {abas.map(([v, r]) => (
+        <button key={v} type="button" role="tab" aria-selected={aba === v} onClick={() => setAba(v)} style={aba === v ? { color: cor, borderColor: cor } : undefined}>{r}</button>
+      ))}
+    </div>
+  );
+}
+
+function useContagem(id, nome) {
+  const { sonhos, podeLer, usuario, temLogin } = useEstado();
+  return useMemo(() => (podeLer && !(temLogin && !usuario) ? sonhosDaEmocao(sonhos, id, nome).achados.length : null), [sonhos, podeLer, usuario, temLogin, id, nome]);
+}
+
 function LeituraSonhario({ e, livroE, imgLivro, obra, ir, irLivro, sortear, fechar, semLogin }) {
   const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
   const livroImg = imgLivro ? livroE : null;
+  const [aba, setAba] = useState('sobre');
+  useEffect(() => setAba('sobre'), [e.id]);
+  const n = useContagem(e.id, e.nome);
+  const abas = [['sobre', 'Sobre'], ...(livroE ? [['livro', 'No livro']] : []), ['sonhos', 'Seus sonhos' + (n ? ` · ${n}` : '')]];
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
       <figure style={{ background: tinta(livroImg ? livroImg.cor : e.cor, 10) }}>
-        {livroImg
-          ? <img src={livroImg.ilustracao} alt={'Ilustração de ' + livroImg.ilustrador + ' para ' + livroImg.nome} />
-          : obra ? <Imagem e={e} obra={obra} className="emo-obra" />
-            : <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />}
-        <figcaption>{livroImg ? `Ilustração de ${livroImg.ilustrador} · Emocionário` : obra ? <CreditoObra obra={obra} /> : `Família: ${e.familiaNome}`}</figcaption>
+        <div className="emo-figura-fixa">
+          {livroImg
+            ? <img src={livroImg.ilustracao} alt={'Ilustração de ' + livroImg.ilustrador + ' para ' + livroImg.nome} />
+            : obra ? <Imagem e={e} obra={obra} className="emo-obra" />
+              : <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />}
+          <figcaption>{livroImg ? `Ilustração de ${livroImg.ilustrador} · Emocionário` : obra ? <CreditoObra obra={obra} /> : `Família: ${e.familiaNome}`}</figcaption>
+        </div>
       </figure>
       <div className="emo-texto">
         <div className="emo-texto-topo">
-          <span className="rotulo">{e.n} de {DO_SONHARIO.length} · do Sonhário</span>
-          <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar aos cards"><Fechar size={16} /></button>
+          <span className="rotulo">{e.familiaNome} · {e.n} de {DO_SONHARIO.length}</span>
+          <button type="button" className="btn-icone" onClick={fechar} aria-label="Voltar às emoções"><Fechar size={16} /></button>
         </div>
         <h2 className="titulo-l" style={{ color: e.cor }}>{e.nome}</h2>
-        <div className="leitura"><p>{semViuvas(e.oque)}</p></div>
-        <div className="emo-caixas-2">
-          <section className="emo-caixa" style={{ background: tinta(e.cor, 6), borderColor: tinta(e.cor, 22) }}>
-            <h3 style={{ color: e.cor }}>No corpo</h3>
-            <p>{semViuvas(e.corpo)}</p>
-          </section>
-          <section className="emo-caixa" style={{ background: tinta(e.cor, 6), borderColor: tinta(e.cor, 22) }}>
-            <h3 style={{ color: e.cor }}>Nos sonhos</h3>
-            <p>{semViuvas(e.sonho)}</p>
-          </section>
-        </div>
-        {livroE && (
-          <section className="emo-do-livro" style={{ borderColor: tinta(livroE.cor, 40) }}>
-            <span className="rotulo-forte" style={{ color: livroE.corTexto }}>No livro Emocionário{livroE.nome !== e.nome ? ` · ${livroE.nome}` : ''}</span>
+        <Abas abas={abas} aba={aba} setAba={setAba} cor={e.cor} />
+
+        {aba === 'sobre' && (
+          <div className="emo-aba">
+            <p className="emo-lead">{semViuvas(e.oque)}</p>
+            <section className="emo-caixa" style={{ background: tinta(e.cor, 6), borderColor: tinta(e.cor, 22) }}>
+              <h3 style={{ color: e.cor }}>No corpo</h3>
+              <p>{semViuvas(e.corpo)}</p>
+            </section>
+            <section className="emo-caixa" style={{ background: tinta(e.cor, 6), borderColor: tinta(e.cor, 22) }}>
+              <h3 style={{ color: e.cor }}>Nos sonhos</h3>
+              <p>{semViuvas(e.sonho)}</p>
+            </section>
+            <section className="emo-anotar" style={{ borderColor: tinta(e.cor, 40) }}>
+              <span className="rotulo-forte" style={{ color: e.cor }}>Para anotar</span>
+              <p>{semViuvas(e.pergunta)}</p>
+              <Link className="btn btn-linha" to={semLogin ? '/' : '/app'}><Mic size={16} /> {semLogin ? 'Conhecer o Sonhário' : 'Registrar um sonho'}</Link>
+            </section>
+            {vizinhas.length > 0 && (
+              <div className="emo-vizinhas">
+                <span className="rotulo">Emoções vizinhas</span>
+                <div>{vizinhas.map((v) => (
+                  <button key={v.id} type="button" className="emo-chip" onClick={() => ir(v.id)} style={{ '--c': FAMILIAS[v.familia].cor }}><i />{v.nome}</button>
+                ))}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {aba === 'livro' && livroE && (
+          <div className="emo-aba">
             <TextoLivro paragrafos={livroE.paragrafos} cor={livroE.corTexto} ir={irLivro} />
-            <span className="emo-card-autor">Cristina Núñez Pereira e Rafael R. Valcárcel · do seu arquivo</span>
-          </section>
+            <span className="emo-card-autor">{livroE.nome !== e.nome ? `No livro, como “${livroE.nome}”. ` : ''}Cristina Núñez Pereira e Rafael R. Valcárcel · do seu arquivo</span>
+          </div>
         )}
-        <div className="emo-anotar" style={{ borderColor: tinta(e.cor, 40), background: tinta(e.cor, 6) }}>
-          <span className="rotulo-forte" style={{ color: e.cor }}>Para anotar</span>
-          <p>{semViuvas(e.pergunta)}</p>
-          <Link className="btn btn-linha" to={semLogin ? '/' : '/app'}><Mic size={16} /> {semLogin ? 'Conhecer o Sonhário' : 'Registrar um sonho'}</Link>
-        </div>
-        {vizinhas.length > 0 && (
-          <p className="emo-vizinhas">Emoções vizinhas: {vizinhas.map((v, k) => (
-            <span key={v.id}>{k > 0 && ', '}<button type="button" className="emo-gancho" onClick={() => ir(v.id)}>{v.nome.toLowerCase()}</button></span>
-          ))}</p>
-        )}
-        <SeusSonhos id={e.id} nome={e.nome} cor={e.cor} />
+
+        {aba === 'sonhos' && <div className="emo-aba"><SeusSonhos id={e.id} nome={e.nome} cor={e.cor} /></div>}
+
         <Navegacao lista={DO_SONHARIO} e={e} ir={ir} sortear={sortear} />
       </div>
     </article>
