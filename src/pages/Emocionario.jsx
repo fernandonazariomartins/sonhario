@@ -13,10 +13,14 @@ import IlustraEmocao from '../components/IlustraEmocao.jsx';
 import Realce from '../components/Realce.jsx';
 import { sonhosDaEmocao, contarPorEmocao } from '../lib/palavrasEmocao.js';
 import { ehAnotacao } from '../lib/sonhos.js';
+import { OBRAS } from '../lib/obrasEmocao.js';
 import { semViuvas } from '../lib/tipografia.js';
 import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic, Mural, Pontos } from '../components/Icones.jsx';
 
 const ASIN_LIVRO = '8543106591'; // Emocionário, Sextante, 2018 (ISBN 978-85-431-0659-5)
+// Número pseudoaleatório estável para (semente, texto): a nuvem muda a cada visita, não a cada clique.
+const sorte = (semente, texto) => { let h = semente >>> 0; for (const c of texto) h = Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0; h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+const embaralhar = (lista, semente) => [...lista].sort((a, b) => sorte(semente + 7, a.id) - sorte(semente + 7, b.id));
 const tinta = (cor, pct = 12) => `color-mix(in srgb, ${cor} ${pct}%, #fff)`;
 // semViuvas apara as pontas; aqui o espaço antes de uma ligação precisa ficar.
 const comEspacos = (t) => { const m = t.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[2] ? m[1] + semViuvas(m[2]) + m[3] : t; };
@@ -193,34 +197,42 @@ function ImportarLivro({ importar, lendo, erro }) {
 const NO_LIVRO_COMO = { espanto: 'perplexidade', nojo: 'aversao' };
 const doLivro = (livro, id) => (livro ? livro.emocoes.find((x) => x.id === (NO_LIVRO_COMO[id] || id)) || null : null);
 
-// Imagem da emoção: a ilustração do livro, se a pessoa tem o arquivo; senão, o recorte do Sonhário.
-function Imagem({ e, livroE, mini, className }) {
+// Imagem da emoção: a ilustração do livro, se a pessoa tem o arquivo; para quem não entrou,
+// uma obra de domínio público; senão, o recorte do Sonhário (também se a obra não carregar).
+function Imagem({ e, livroE, obra, mini, className }) {
+  const [falhou, setFalhou] = useState(false);
   if (livroE) return <img src={mini ? (livroE.miniatura || livroE.ilustracao) : livroE.ilustracao} alt="" loading="lazy" decoding="async" className={className} />;
+  if (obra && !falhou) return <img src={obra.img} alt="" loading="lazy" decoding="async" className={className} onError={() => setFalhou(true)} />;
   return <IlustraEmocao id={e.id} cor={e.cor} className={className} />;
 }
 
-function CardSonhario({ e, livroE, onClick, destaque }) {
+function CreditoObra({ obra }) {
+  return <>{obra.artista}, <a href={obra.link} target="_blank" rel="noopener noreferrer"><em>{obra.titulo}</em></a>, {obra.ano} · domínio público, Cleveland Museum of Art</>;
+}
+
+function CardSonhario({ e, livroE, obra, onClick, destaque }) {
   return (
     <button type="button" className={'emo-card' + (destaque ? ' destaque' : '')} onClick={onClick} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
-      <span className="emo-card-img" style={livroE ? { background: tinta(livroE.cor) } : undefined}><Imagem e={e} livroE={livroE} /></span>
+      <span className="emo-card-img" style={livroE ? { background: tinta(livroE.cor) } : undefined}><Imagem e={e} livroE={livroE} obra={obra} /></span>
       <span className="emo-card-pe">
         <span className="emo-card-n">{String(e.n).padStart(2, '0')}</span>
         <strong style={{ color: e.cor }}>{e.nome}</strong>
-        <span className="emo-card-autor">{e.familiaNome}{livroE ? ' · ilustração do livro' : ''}</span>
+        <span className="emo-card-autor">{livroE ? e.familiaNome + ' · ilustração do livro' : obra ? obra.artista : e.familiaNome}</span>
       </span>
     </button>
   );
 }
 
-function LeituraSonhario({ e, livroE, ir, irLivro, sortear, fechar, semLogin }) {
+function LeituraSonhario({ e, livroE, obra, ir, irLivro, sortear, fechar, semLogin }) {
   const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
       <figure style={{ background: tinta(livroE ? livroE.cor : e.cor, 10) }}>
         {livroE
           ? <img src={livroE.ilustracao} alt={'Ilustração de ' + livroE.ilustrador + ' para ' + livroE.nome} />
-          : <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />}
-        <figcaption>{livroE ? `Ilustração de ${livroE.ilustrador} · Emocionário` : `Família: ${e.familiaNome}`}</figcaption>
+          : obra ? <Imagem e={e} obra={obra} className="emo-obra" />
+            : <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />}
+        <figcaption>{livroE ? `Ilustração de ${livroE.ilustrador} · Emocionário` : obra ? <CreditoObra obra={obra} /> : `Família: ${e.familiaNome}`}</figcaption>
       </figure>
       <div className="emo-texto">
         <div className="emo-texto-topo">
@@ -276,6 +288,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const [lendo, setLendo] = useState(false);
   const [girando, setGirando] = useState(null);
   const [familia, setFamilia] = useState(null);
+  const [semente] = useState(() => Math.floor(Math.random() * 1e9));
   // A nuvem é o padrão; quem escolher os cards fica com eles neste aparelho.
   const [compacto, setCompacto] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:vista') !== 'cards'; } catch { return true; } });
   const mudarCompacto = (v) => { setCompacto(v); try { localStorage.setItem('sonhario:emocionario:vista', v ? 'nuvem' : 'cards'); } catch { /* sem armazenamento */ } };
@@ -304,6 +317,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const atual = id ? lista.find((e) => e.id === id) : null;
   const contagem = useMemo(() => (podeLer && sonhos?.length ? contarPorEmocao(sonhos, lista.map((e) => e.id)) : {}), [podeLer, sonhos, lista]);
   const sufixo = de === 'sonhario' && temLivro ? '?de=sonhario' : '';
+  const obraDe = (eid) => (semLogin && !temLivro ? OBRAS[eid] || null : null);
 
   const ir = useCallback((alvo) => {
     navigate(base + '/' + alvo + sufixo);
@@ -392,14 +406,14 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             <div className="emo-sorteio" aria-live="polite">
               {de === 'livro'
                 ? <span className="emo-sorteio-img" style={{ background: tinta(girando.cor) }}><img src={girando.miniatura || girando.ilustracao} alt="" /></span>
-                : <span className="emo-sorteio-img"><Imagem e={girando} livroE={doLivro(livro, girando.id)} mini /></span>}
+                : <span className="emo-sorteio-img"><Imagem e={girando} livroE={doLivro(livro, girando.id)} obra={obraDe(girando.id)} mini /></span>}
               <strong style={{ color: girando.corTexto }}>{girando.nome}</strong>
             </div>
           )}
 
           {atual && !girando && (de === 'livro'
             ? <LeituraLivro e={atual} livro={livro} ir={ir} sortear={sortear} fechar={fechar} />
-            : <LeituraSonhario e={atual} livroE={doLivro(livro, atual.id)} ir={ir} irLivro={(alvo) => navigate(base + '/' + alvo)} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
+            : <LeituraSonhario e={atual} livroE={doLivro(livro, atual.id)} obra={obraDe(atual.id)} ir={ir} irLivro={(alvo) => navigate(base + '/' + alvo)} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
           {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
@@ -415,14 +429,15 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             )}
             {compacto ? (
               <div className="emo-nuvem">
-                {(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia)).map((e, i) => {
+                {embaralhar(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia), semente).map((e) => {
                   const livroE = de === 'livro' ? e : doLivro(livro, e.id);
-                  // Tamanho e altura variam de um jeito fixo (não muda a cada visita).
-                  const tam = 52 + ((i * 37 + 11) % 5) * 8;
-                  const desce = (((i * 53 + 7) % 5) - 2) * 9;
+                  // Lugar, tamanho e altura mudam a cada visita (e ficam parados durante ela).
+                  const r = sorte(semente, e.id);
+                  const tam = 52 + Math.floor(r * 5) * 8;
+                  const desce = (Math.floor(sorte(semente + 1, e.id) * 5) - 2) * 9;
                   return (
                     <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px', transform: `translateY(${desce}px)` }} aria-label={'Ler sobre ' + e.nome}>
-                      <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} mini /></span>
+                      <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} obra={de === 'sonhario' ? obraDe(e.id) : null} mini /></span>
                       {contagem[e.id] > 0 && <span className="emo-mini-n" title={contagem[e.id] + ' sonhos seus com ' + e.nome.toLowerCase()}>{contagem[e.id]}</span>}
                       <span style={{ color: e.corTexto }}>{e.nome}</span>
                     </button>
@@ -433,7 +448,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
               <div className="emo-grade">
                 {de === 'livro'
                   ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
-                  : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} livroE={doLivro(livro, e.id)} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
+                  : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} livroE={doLivro(livro, e.id)} obra={obraDe(e.id)} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
               </div>
             )}
           </section>
