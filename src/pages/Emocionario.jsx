@@ -9,6 +9,7 @@ import { useEstado } from '../lib/estado.jsx';
 import { lerLivro, guardarLivro, apagarLivro, lerArquivo, lerDaConta, guardarNaConta, apagarDaConta } from '../lib/emocionario.js';
 import { EMOCOES, FAMILIAS, porId } from '../lib/emocoesSonhario.js';
 import { amazon } from '../lib/amazon.js';
+import IlustraEmocao from '../components/IlustraEmocao.jsx';
 import { semViuvas } from '../lib/tipografia.js';
 import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic } from '../components/Icones.jsx';
 
@@ -135,13 +136,11 @@ function ImportarLivro({ importar, lendo, erro }) {
 function CardSonhario({ e, onClick, destaque }) {
   return (
     <button type="button" className={'emo-card' + (destaque ? ' destaque' : '')} onClick={onClick} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
-      <span className="emo-card-cor" style={{ background: tinta(e.cor, 14), color: e.cor }}>
-        <span className="emo-card-forma" aria-hidden="true" style={{ background: tinta(e.cor, 30) }} />
-        <span className="emo-card-nome">{e.nome}</span>
-      </span>
+      <span className="emo-card-img"><IlustraEmocao id={e.id} cor={e.cor} /></span>
       <span className="emo-card-pe">
         <span className="emo-card-n">{String(e.n).padStart(2, '0')}</span>
-        <span className="emo-card-autor">Família: {e.familiaNome}</span>
+        <strong style={{ color: e.cor }}>{e.nome}</strong>
+        <span className="emo-card-autor">{e.familiaNome}</span>
       </span>
     </button>
   );
@@ -151,9 +150,8 @@ function LeituraSonhario({ e, ir, sortear, fechar, semLogin }) {
   const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
-      <figure className="emo-figura-cor" style={{ background: tinta(e.cor, 14) }}>
-        <span className="emo-card-forma grande" aria-hidden="true" style={{ background: tinta(e.cor, 30) }} />
-        <span className="emo-figura-nome" style={{ color: e.cor }}>{e.nome}</span>
+      <figure style={{ background: tinta(e.cor, 10) }}>
+        <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />
         <figcaption>Família: {e.familiaNome}</figcaption>
       </figure>
       <div className="emo-texto">
@@ -199,6 +197,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(false);
   const [girando, setGirando] = useState(null);
+  const [familia, setFamilia] = useState(null);
   const topo = useRef(null);
 
   // Primeiro o aparelho; se não houver, a cópia da conta (e ela fica guardada aqui também).
@@ -324,7 +323,7 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             <div className="emo-sorteio" aria-live="polite">
               {de === 'livro'
                 ? <span className="emo-sorteio-img" style={{ background: tinta(girando.cor) }}><img src={girando.miniatura || girando.ilustracao} alt="" /></span>
-                : <span className="emo-sorteio-img" style={{ background: tinta(girando.cor, 30) }} />}
+                : <span className="emo-sorteio-img"><IlustraEmocao id={girando.id} cor={girando.cor} /></span>}
               <strong style={{ color: girando.corTexto }}>{girando.nome}</strong>
             </div>
           )}
@@ -339,10 +338,20 @@ export default function Emocionario({ base = '/app/emocionario' }) {
               <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>As {lista.length} emoções</h2>
               <span style={{ color: 'var(--muted)', fontSize: 13 }}>{de === 'livro' ? 'na ordem do livro' : 'por família'}</span>
             </div>
+            {de === 'sonhario' && (
+              <div className="emo-familias" role="group" aria-label="Filtrar por família">
+                <button type="button" className="emo-familia" aria-pressed={!familia} onClick={() => setFamilia(null)}>Todas</button>
+                {Object.entries(FAMILIAS).map(([k, f]) => (
+                  <button key={k} type="button" className="emo-familia" aria-pressed={familia === k} onClick={() => setFamilia(familia === k ? null : k)} style={{ '--c': f.cor }}>
+                    <i style={{ background: f.cor }} />{f.nome}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="emo-grade">
               {de === 'livro'
                 ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
-                : lista.map((e) => <CardSonhario key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
+                : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
             </div>
           </section>
 
