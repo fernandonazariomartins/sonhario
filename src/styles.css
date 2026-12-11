@@ -530,3 +530,20 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-familia[aria-pressed="true"] { color: var(--ink); font-weight: 800; border-color: var(--c, var(--ink)); box-shadow: inset 0 0 0 1px var(--c, var(--ink)); }
 .emo-grade { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 @media (max-width: 800px) { .emo-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.emo-grade-topo { flex-wrap: wrap; align-items: center; }
+.emo-modo { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--cinza); }
+.emo-modo button { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.emo-modo button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 800; box-shadow: 0 1px 2px rgba(20,30,40,.12); }
+.emo-compacto { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px 4px; }
+.emo-mini { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border-radius: 12px; text-align: center; font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+.emo-mini:hover { background: var(--cinza); }
+.emo-mini:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
+.emo-mini.destaque { background: color-mix(in srgb, var(--c) 10%, #fff); }
+.emo-mini-img { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; display: block; flex: none; }
+.emo-mini-img img, .emo-mini-img svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emo-mini.destaque .emo-mini-img { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+.emo-card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emo-sorteio-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emo-do-livro { border-top: 1px solid; padding-top: 12px; margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }
+.emo-do-livro .leitura { font-size: 16px; }
+@media (max-width: 800px) { .emo-compacto { grid-template-columns: repeat(4, minmax(0, 1fr)); } .emo-mini-img { width: 52px; height: 52px; } }

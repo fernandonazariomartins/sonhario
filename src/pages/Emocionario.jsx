@@ -11,7 +11,7 @@ import { EMOCOES, FAMILIAS, porId } from '../lib/emocoesSonhario.js';
 import { amazon } from '../lib/amazon.js';
 import IlustraEmocao from '../components/IlustraEmocao.jsx';
 import { semViuvas } from '../lib/tipografia.js';
-import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic } from '../components/Icones.jsx';
+import { Voltar, Avancar, Fechar, Importar, Lixo, Restaurar, Mic, Mural, Pontos } from '../components/Icones.jsx';
 
 const ASIN_LIVRO = '8543106591'; // Emocionário, Sextante, 2018 (ISBN 978-85-431-0659-5)
 const tinta = (cor, pct = 12) => `color-mix(in srgb, ${cor} ${pct}%, #fff)`;
@@ -133,26 +133,38 @@ function ImportarLivro({ importar, lendo, erro }) {
 
 /* ---------- do Sonhário ---------- */
 
-function CardSonhario({ e, onClick, destaque }) {
+// Emoções do Sonhário que também estão no livro (pelo id; algumas têm outro nome lá).
+const NO_LIVRO_COMO = { espanto: 'perplexidade', nojo: 'aversao' };
+const doLivro = (livro, id) => (livro ? livro.emocoes.find((x) => x.id === (NO_LIVRO_COMO[id] || id)) || null : null);
+
+// Imagem da emoção: a ilustração do livro, se a pessoa tem o arquivo; senão, o recorte do Sonhário.
+function Imagem({ e, livroE, mini, className }) {
+  if (livroE) return <img src={mini ? (livroE.miniatura || livroE.ilustracao) : livroE.ilustracao} alt="" loading="lazy" decoding="async" className={className} />;
+  return <IlustraEmocao id={e.id} cor={e.cor} className={className} />;
+}
+
+function CardSonhario({ e, livroE, onClick, destaque }) {
   return (
     <button type="button" className={'emo-card' + (destaque ? ' destaque' : '')} onClick={onClick} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
-      <span className="emo-card-img"><IlustraEmocao id={e.id} cor={e.cor} /></span>
+      <span className="emo-card-img" style={livroE ? { background: tinta(livroE.cor) } : undefined}><Imagem e={e} livroE={livroE} /></span>
       <span className="emo-card-pe">
         <span className="emo-card-n">{String(e.n).padStart(2, '0')}</span>
         <strong style={{ color: e.cor }}>{e.nome}</strong>
-        <span className="emo-card-autor">{e.familiaNome}</span>
+        <span className="emo-card-autor">{e.familiaNome}{livroE ? ' · ilustração do livro' : ''}</span>
       </span>
     </button>
   );
 }
 
-function LeituraSonhario({ e, ir, sortear, fechar, semLogin }) {
+function LeituraSonhario({ e, livroE, ir, irLivro, sortear, fechar, semLogin }) {
   const vizinhas = e.vizinhas.map((id) => porId[id]).filter(Boolean);
   return (
     <article className="emo-leitura" style={{ '--c': e.cor }}>
-      <figure style={{ background: tinta(e.cor, 10) }}>
-        <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />
-        <figcaption>Família: {e.familiaNome}</figcaption>
+      <figure style={{ background: tinta(livroE ? livroE.cor : e.cor, 10) }}>
+        {livroE
+          ? <img src={livroE.ilustracao} alt={'Ilustração de ' + livroE.ilustrador + ' para ' + livroE.nome} />
+          : <IlustraEmocao id={e.id} cor={e.cor} className="emo-ilustra-grande" titulo={'Ilustração para ' + e.nome} />}
+        <figcaption>{livroE ? `Ilustração de ${livroE.ilustrador} · Emocionário` : `Família: ${e.familiaNome}`}</figcaption>
       </figure>
       <div className="emo-texto">
         <div className="emo-texto-topo">
@@ -167,6 +179,15 @@ function LeituraSonhario({ e, ir, sortear, fechar, semLogin }) {
           <p className="emo-pergunta" style={{ color: e.cor }}>Nos sonhos</p>
           <p>{semViuvas(e.sonho)}</p>
         </div>
+        {livroE && (
+          <section className="emo-do-livro" style={{ borderColor: tinta(livroE.cor, 40) }}>
+            <span className="rotulo-forte" style={{ color: livroE.corTexto }}>No livro Emocionário{livroE.nome !== e.nome ? ` · ${livroE.nome}` : ''}</span>
+            <div className="leitura">
+              {livroE.paragrafos.map((p, k) => <Paragrafo key={k} p={p} cor={livroE.corTexto} ir={irLivro} />)}
+            </div>
+            <span className="emo-card-autor">Cristina Núñez Pereira e Rafael R. Valcárcel · do seu arquivo</span>
+          </section>
+        )}
         <div className="emo-anotar" style={{ borderColor: tinta(e.cor, 40), background: tinta(e.cor, 6) }}>
           <span className="rotulo-forte" style={{ color: e.cor }}>Para anotar</span>
           <p>{semViuvas(e.pergunta)}</p>
@@ -198,6 +219,8 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const [lendo, setLendo] = useState(false);
   const [girando, setGirando] = useState(null);
   const [familia, setFamilia] = useState(null);
+  const [compacto, setCompacto] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:compacto') === '1'; } catch { return false; } });
+  const mudarCompacto = (v) => { setCompacto(v); try { localStorage.setItem('sonhario:emocionario:compacto', v ? '1' : '0'); } catch { /* sem armazenamento */ } };
   const topo = useRef(null);
 
   // Primeiro o aparelho; se não houver, a cópia da conta (e ela fica guardada aqui também).
@@ -323,20 +346,23 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             <div className="emo-sorteio" aria-live="polite">
               {de === 'livro'
                 ? <span className="emo-sorteio-img" style={{ background: tinta(girando.cor) }}><img src={girando.miniatura || girando.ilustracao} alt="" /></span>
-                : <span className="emo-sorteio-img"><IlustraEmocao id={girando.id} cor={girando.cor} /></span>}
+                : <span className="emo-sorteio-img"><Imagem e={girando} livroE={doLivro(livro, girando.id)} mini /></span>}
               <strong style={{ color: girando.corTexto }}>{girando.nome}</strong>
             </div>
           )}
 
           {atual && !girando && (de === 'livro'
             ? <LeituraLivro e={atual} livro={livro} ir={ir} sortear={sortear} fechar={fechar} />
-            : <LeituraSonhario e={atual} ir={ir} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
+            : <LeituraSonhario e={atual} livroE={doLivro(livro, atual.id)} ir={ir} irLivro={(alvo) => navigate(base + '/' + alvo)} sortear={sortear} fechar={fechar} semLogin={semLogin} />)}
           {id && !atual && <p style={{ color: 'var(--muted)' }}>Essa emoção não está nesta lista. <Link to={base}>Ver todas</Link></p>}
 
           <section aria-label="As emoções">
             <div className="emo-grade-topo">
               <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>As {lista.length} emoções</h2>
-              <span style={{ color: 'var(--muted)', fontSize: 13 }}>{de === 'livro' ? 'na ordem do livro' : 'por família'}</span>
+              <div className="emo-modo" role="group" aria-label="Modo de ver">
+                <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)}><Mural size={15} /> Cards</button>
+                <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)}><Pontos size={15} /> Todas numa tela</button>
+              </div>
             </div>
             {de === 'sonhario' && (
               <div className="emo-familias" role="group" aria-label="Filtrar por família">
@@ -348,11 +374,25 @@ export default function Emocionario({ base = '/app/emocionario' }) {
                 ))}
               </div>
             )}
-            <div className="emo-grade">
-              {de === 'livro'
-                ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
-                : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
-            </div>
+            {compacto ? (
+              <div className="emo-compacto">
+                {(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia)).map((e) => {
+                  const livroE = de === 'livro' ? e : doLivro(livro, e.id);
+                  return (
+                    <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
+                      <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} mini /></span>
+                      <span style={{ color: e.corTexto }}>{e.nome}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="emo-grade">
+                {de === 'livro'
+                  ? lista.map((e) => <CardLivro key={e.id} e={e} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)
+                  : lista.filter((e) => !familia || e.familia === familia).map((e) => <CardSonhario key={e.id} e={e} livroE={doLivro(livro, e.id)} destaque={atual?.id === e.id} onClick={() => ir(e.id)} />)}
+              </div>
+            )}
           </section>
 
           {de === 'livro' && <SobreOLivro livro={livro} remover={remover} naConta={naConta} />}
