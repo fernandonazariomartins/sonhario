@@ -219,8 +219,9 @@ export default function Emocionario({ base = '/app/emocionario' }) {
   const [lendo, setLendo] = useState(false);
   const [girando, setGirando] = useState(null);
   const [familia, setFamilia] = useState(null);
-  const [compacto, setCompacto] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:compacto') === '1'; } catch { return false; } });
-  const mudarCompacto = (v) => { setCompacto(v); try { localStorage.setItem('sonhario:emocionario:compacto', v ? '1' : '0'); } catch { /* sem armazenamento */ } };
+  // A nuvem é o padrão; quem escolher os cards fica com eles neste aparelho.
+  const [compacto, setCompacto] = useState(() => { try { return localStorage.getItem('sonhario:emocionario:vista') !== 'cards'; } catch { return true; } });
+  const mudarCompacto = (v) => { setCompacto(v); try { localStorage.setItem('sonhario:emocionario:vista', v ? 'nuvem' : 'cards'); } catch { /* sem armazenamento */ } };
   const topo = useRef(null);
 
   // Primeiro o aparelho; se não houver, a cópia da conta (e ela fica guardada aqui também).
@@ -360,8 +361,8 @@ export default function Emocionario({ base = '/app/emocionario' }) {
             <div className="emo-grade-topo">
               <h2 style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>As {lista.length} emoções</h2>
               <div className="emo-modo" role="group" aria-label="Modo de ver">
-                <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)}><Mural size={15} /> Cards</button>
-                <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)}><Pontos size={15} /> Todas numa tela</button>
+                <button type="button" aria-pressed={compacto} onClick={() => mudarCompacto(true)} aria-label="Ver em nuvem" title="Nuvem"><Pontos size={15} /></button>
+                <button type="button" aria-pressed={!compacto} onClick={() => mudarCompacto(false)} aria-label="Ver em cards" title="Cards"><Mural size={15} /></button>
               </div>
             </div>
             {de === 'sonhario' && (
@@ -375,11 +376,14 @@ export default function Emocionario({ base = '/app/emocionario' }) {
               </div>
             )}
             {compacto ? (
-              <div className="emo-compacto">
-                {(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia)).map((e) => {
+              <div className="emo-nuvem">
+                {(de === 'livro' ? lista : lista.filter((e) => !familia || e.familia === familia)).map((e, i) => {
                   const livroE = de === 'livro' ? e : doLivro(livro, e.id);
+                  // Tamanho e altura variam de um jeito fixo (não muda a cada visita).
+                  const tam = 52 + ((i * 37 + 11) % 5) * 8;
+                  const desce = (((i * 53 + 7) % 5) - 2) * 9;
                   return (
-                    <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor }} aria-label={'Ler sobre ' + e.nome}>
+                    <button key={e.id} type="button" className={'emo-mini' + (atual?.id === e.id ? ' destaque' : '')} onClick={() => ir(e.id)} style={{ '--c': e.cor, '--tam': tam + 'px', transform: `translateY(${desce}px)` }} aria-label={'Ler sobre ' + e.nome}>
                       <span className="emo-mini-img" style={{ background: tinta(e.cor) }}><Imagem e={e} livroE={livroE} mini /></span>
                       <span style={{ color: e.corTexto }}>{e.nome}</span>
                     </button>

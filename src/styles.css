@@ -547,3 +547,10 @@ button.nota { border: 0; text-align: left; font: inherit; cursor: pointer; }
 .emo-do-livro { border-top: 1px solid; padding-top: 12px; margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }
 .emo-do-livro .leitura { font-size: 16px; }
 @media (max-width: 800px) { .emo-compacto { grid-template-columns: repeat(4, minmax(0, 1fr)); } .emo-mini-img { width: 52px; height: 52px; } }
+.emo-nuvem { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 10px; padding: 18px 0 10px; }
+.emo-nuvem .emo-mini { width: calc(var(--tam) + 34px); }
+.emo-nuvem .emo-mini-img { width: var(--tam); height: var(--tam); transition: transform .15s; }
+.emo-nuvem .emo-mini:hover { background: transparent; }
+.emo-nuvem .emo-mini:hover .emo-mini-img { transform: scale(1.08); }
+.emo-modo button { padding: 0 9px; }
+@media (max-width: 800px) { .emo-nuvem { gap: 10px 4px; } .emo-nuvem .emo-mini { width: calc(var(--tam) * .8 + 26px); } .emo-nuvem .emo-mini-img { width: calc(var(--tam) * .8); height: calc(var(--tam) * .8); } }
