@@ -1,5 +1,5 @@
 // Service worker simples: guarda a casca do app para abrir rápido e funcionar sem internet.
-const CACHE = 'sonhario-v4';
+const CACHE = 'sonhario-v5';
 const SHELL = ['/', '/app', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/maskable-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,10 +19,15 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return; // Supabase, Google Fonts etc. vão direto para a rede
   if (url.pathname.startsWith('/api/')) return; // imagens geradas na hora: sem cache aqui
   if (req.mode === 'navigate') {
-    // A página sempre vem fresca do site (sem cache do navegador): é ela que diz quais arquivos a versão atual usa.
-    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => caches.match('/app').then((r) => r || caches.match('/'))));
+    // A página sempre vem do site; a guardada só serve sem internet.
+    e.respondWith(fetch(req).catch(() => caches.match('/app').then((r) => r || caches.match('/'))));
     return;
   }
+  // Do cache, só os arquivos que não mudam de conteúdo (os de /assets/ têm o hash no nome) e os ícones.
+  // Antes, o "/" guardado na instalação respondia à checagem de versão, que achava sempre uma
+  // versão "nova" e recarregava o app a cada troca de tela.
+  const fixo = url.pathname.startsWith('/assets/') || (SHELL.includes(url.pathname) && url.pathname !== '/' && url.pathname !== '/app');
+  if (!fixo) return;
   e.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
       // Só guarda o que chegou certo: um erro guardado aqui travaria a tela até limpar o cache.
