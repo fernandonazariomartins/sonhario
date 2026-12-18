@@ -87,6 +87,11 @@ function conteudo(id) {
       { tema: 'mãe', texto: '9 sonhos · 14% do acervo' },
       { tema: 'escola', texto: '6 sonhos · 9% do acervo' },
     ] };
+    case 'ano': return { titulo: 'Os temas que mais apareceram em ' + ano, itens: [
+      { tema: 'casa', texto: '9 sonhos · 24% dos sonhos de ' + ano },
+      { tema: 'viagem', texto: '6 sonhos · 16% dos sonhos de ' + ano + ' · novo este ano' },
+      { tema: 'água', texto: '5 sonhos · 13% dos sonhos de ' + ano },
+    ] };
     case 'circum': return { itens: [
       { tema: 'água', texto: '4 sonhos nos últimos 30 dias' },
       { tema: 'viagem', texto: '2 sonhos nos últimos 30 dias' },
@@ -159,6 +164,7 @@ const falta = (n, alvo) => {
 export function requisito(id, { total, diasDeAcervo }) {
   switch (id) {
     case 'primordiais': return 'Aparece quando um tema estiver em 3 sonhos';
+    case 'ano': return 'Aparece quando um tema estiver em 2 sonhos do mesmo ano';
     case 'circum': return 'Aparece quando um tema voltar 2 vezes no mesmo mês';
     case 'constelacao': return 'Aparece quando um tema voltar depois de 3 meses sumido';
     case 'serie': return 'Aparece quando um tema estiver em 3 sonhos seguidos';

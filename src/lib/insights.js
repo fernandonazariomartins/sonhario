@@ -32,6 +32,8 @@ const LUGARES = 'casa apartamento quarto sala cozinha banheiro porao sotao escad
 export const META = {
   primordiais: { id: 'primordiais', nome: 'Imagens primordiais', titulo: 'Os temas centrais do seu acervo',
     termo: 'Jung chamava de imagens primordiais as figuras que voltam ao longo de uma vida inteira. Aqui, os temas que mais aparecem em todos os seus sonhos.' },
+  ano: { id: 'ano', nome: 'Retrato do ano', titulo: 'Os temas que mais apareceram no ano',
+    termo: 'Cada ano tem a sua paisagem de sonhos. Aqui, os temas que mais apareceram nos sonhos do ano, com a parte deles que cada um ocupou. Não diz o que o ano significou: mostra o que voltou mais vezes.' },
   circum: { id: 'circum', nome: 'Circum-ambulação', titulo: 'O que está voltando agora',
     termo: 'Para Jung, os sonhos andam em volta de um mesmo centro, como quem dá voltas num lugar até ele se mostrar.' },
   constelacao: { id: 'constelacao', nome: 'Constelação', titulo: 'Um tema antigo que voltou',
@@ -302,6 +304,27 @@ export function calcularInsights(sonhos, agora = Date.now()) {
     itens: [...ocorre].filter(([, d]) => d.length >= 3).sort((a, b) => b[1].length - a[1].length).slice(0, 6)
       .map(([tema, d]) => ({ tema, texto: plural(d.length, 'sonho', 'sonhos') + ' · ' + Math.round((d.length / comTema.length) * 100) + '% do acervo' })),
   });
+
+  // 1b. Retrato do ano: os temas que mais apareceram no ano corrente.
+  // No começo de janeiro, enquanto o ano novo tem poucos sonhos, mostra o ano que acabou.
+  {
+    const hoje = new Date(agora);
+    const doAno = (a) => comTema.filter((s) => new Date(s.sonhado_em).getFullYear() === a);
+    let ano = hoje.getFullYear(), doAnoSonhos = doAno(ano);
+    if (hoje.getMonth() === 0 && doAnoSonhos.length < 5 && doAno(ano - 1).length) { ano--; doAnoSonhos = doAno(ano); }
+    const inicioAno = +new Date(ano, 0, 1);
+    const conta = new Map();
+    for (const s of doAnoSonhos) for (const t of new Set(s.temas)) conta.set(t, (conta.get(t) || 0) + 1);
+    // Tema que nunca tinha aparecido antes deste ano (só faz sentido se o acervo é mais antigo).
+    const temAntes = comTema.some((s) => +new Date(s.sonhado_em) < inicioAno);
+    const novo = (t) => temAntes && !(ocorre.get(t) || []).some((x) => x < inicioAno);
+    add({
+      ...META.ano,
+      titulo: 'Os temas que mais apareceram em ' + ano,
+      itens: [...conta].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8)
+        .map(([tema, n]) => ({ tema, texto: plural(n, 'sonho', 'sonhos') + ' · ' + Math.round((n / doAnoSonhos.length) * 100) + '% dos sonhos de ' + ano + (novo(tema) ? ' · novo este ano' : '') })),
+    });
+  }
 
   // 2. Circum-ambulação: o que está voltando agora.
   add({
