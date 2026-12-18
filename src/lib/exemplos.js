@@ -87,10 +87,10 @@ function conteudo(id) {
       { tema: 'mãe', texto: '9 sonhos · 14% do acervo' },
       { tema: 'escola', texto: '6 sonhos · 9% do acervo' },
     ] };
-    case 'ano': return { titulo: 'Os temas que mais apareceram em ' + ano, itens: [
-      { tema: 'casa', texto: '9 sonhos · 24% dos sonhos de ' + ano },
-      { tema: 'viagem', texto: '6 sonhos · 16% dos sonhos de ' + ano + ' · novo este ano' },
-      { tema: 'água', texto: '5 sonhos · 13% dos sonhos de ' + ano },
+    case 'ano': return { titulo: 'O que ' + ano + ' trouxe de diferente', itens: [
+      { tema: 'viagem', texto: '18% dos sonhos de ' + ano + ' · antes, 4% · subiu do 15º para o 2º lugar' },
+      { tema: 'mar', texto: '11% dos sonhos de ' + ano + ' · novo este ano, 4º lugar' },
+      { tema: 'escola', texto: 'era o 2º antes (14%) · em ' + ano + ', 12º (3%)' },
     ] };
     case 'circum': return { itens: [
       { tema: 'água', texto: '4 sonhos nos últimos 30 dias' },

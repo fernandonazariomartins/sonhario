@@ -32,8 +32,8 @@ const LUGARES = 'casa apartamento quarto sala cozinha banheiro porao sotao escad
 export const META = {
   primordiais: { id: 'primordiais', nome: 'Imagens primordiais', titulo: 'Os temas centrais do seu acervo',
     termo: 'Jung chamava de imagens primordiais as figuras que voltam ao longo de uma vida inteira. Aqui, os temas que mais aparecem em todos os seus sonhos.' },
-  ano: { id: 'ano', nome: 'Retrato do ano', titulo: 'Os temas que mais apareceram no ano',
-    termo: 'Cada ano tem a sua paisagem de sonhos. Aqui, os temas que mais apareceram nos sonhos do ano, com a parte deles que cada um ocupou. Não diz o que o ano significou: mostra o que voltou mais vezes.' },
+  ano: { id: 'ano', nome: 'Retrato do ano', titulo: 'O que este ano trouxe de diferente',
+    termo: 'Cada ano tem a sua paisagem de sonhos. Aqui, os temas que ganharam espaço este ano em relação aos anos anteriores, os que mudaram de lugar e os que recuaram. Não diz o que o ano significou: mostra onde ele foi diferente.' },
   circum: { id: 'circum', nome: 'Circum-ambulação', titulo: 'O que está voltando agora',
     termo: 'Para Jung, os sonhos andam em volta de um mesmo centro, como quem dá voltas num lugar até ele se mostrar.' },
   constelacao: { id: 'constelacao', nome: 'Constelação', titulo: 'Um tema antigo que voltou',
@@ -305,24 +305,49 @@ export function calcularInsights(sonhos, agora = Date.now()) {
       .map(([tema, d]) => ({ tema, texto: plural(d.length, 'sonho', 'sonhos') + ' · ' + Math.round((d.length / comTema.length) * 100) + '% do acervo' })),
   });
 
-  // 1b. Retrato do ano: os temas que mais apareceram no ano corrente.
-  // No começo de janeiro, enquanto o ano novo tem poucos sonhos, mostra o ano que acabou.
+  // 1b. Retrato do ano: o que este ano tem de diferente dos anteriores.
+  // Compara a parte dos sonhos que cada tema ocupou no ano com a que ocupava antes,
+  // e a posição dele entre os temas. No começo de janeiro, mostra o ano que acabou.
   {
     const hoje = new Date(agora);
     const doAno = (a) => comTema.filter((s) => new Date(s.sonhado_em).getFullYear() === a);
-    let ano = hoje.getFullYear(), doAnoSonhos = doAno(ano);
-    if (hoje.getMonth() === 0 && doAnoSonhos.length < 5 && doAno(ano - 1).length) { ano--; doAnoSonhos = doAno(ano); }
-    const inicioAno = +new Date(ano, 0, 1);
-    const conta = new Map();
-    for (const s of doAnoSonhos) for (const t of new Set(s.temas)) conta.set(t, (conta.get(t) || 0) + 1);
-    // Tema que nunca tinha aparecido antes deste ano (só faz sentido se o acervo é mais antigo).
-    const temAntes = comTema.some((s) => +new Date(s.sonhado_em) < inicioAno);
-    const novo = (t) => temAntes && !(ocorre.get(t) || []).some((x) => x < inicioAno);
-    add({
+    let ano = hoje.getFullYear(), noAno = doAno(ano);
+    if (hoje.getMonth() === 0 && noAno.length < 5 && doAno(ano - 1).length) { ano--; noAno = doAno(ano); }
+    const inicio = +new Date(ano, 0, 1);
+    const antes = comTema.filter((s) => +new Date(s.sonhado_em) < inicio);
+    const contar = (lista) => { const c = new Map(); for (const s of lista) for (const t of new Set(s.temas)) c.set(t, (c.get(t) || 0) + 1); return c; };
+    // Posição de cada tema (1º, 2º...): empatados dividem a mesma posição.
+    const posicoes = (c) => { const r = new Map(); let pos = 0, ult = -1; [...c].sort((x, y) => y[1] - x[1]).forEach(([t, n], k) => { if (n !== ult) { pos = k + 1; ult = n; } r.set(t, pos); }); return r; };
+    const cAno = contar(noAno), cAntes = contar(antes);
+    const pAno = posicoes(cAno), pAntes = posicoes(cAntes);
+    const parte = (n, total) => (total ? n / total : 0);
+    const pct = (x) => Math.round(x * 100) + '%';
+    let itens;
+    if (antes.length >= 10) {
+      const subiram = [...cAno].filter(([, n]) => n >= 2).map(([t, n]) => {
+        const agoraP = parte(n, noAno.length), antesP = parte(cAntes.get(t) || 0, antes.length);
+        return { t, n, agoraP, antesP };
+      }).filter((x) => x.agoraP - x.antesP >= 0.04 && (x.antesP === 0 || x.agoraP / x.antesP >= 1.5))
+        .sort((x, y) => (y.agoraP - y.antesP) - (x.agoraP - x.antesP)).slice(0, 6)
+        .map((x) => ({ tema: x.t, texto: pct(x.agoraP) + ' dos sonhos de ' + ano + ' · '
+          + (x.antesP ? 'antes, ' + pct(x.antesP) + ' · subiu do ' + pAntes.get(x.t) + 'º para o ' + pAno.get(x.t) + 'º lugar' : 'novo este ano, ' + pAno.get(x.t) + 'º lugar') }));
+      const recuaram = [...cAntes].filter(([t, n]) => n >= 3 && pAntes.get(t) <= 10).map(([t, n]) => {
+        const antesP = parte(n, antes.length), agoraP = parte(cAno.get(t) || 0, noAno.length);
+        return { t, antesP, agoraP };
+      }).filter((x) => x.agoraP <= x.antesP / 2 && x.antesP - x.agoraP >= 0.04)
+        .sort((x, y) => (y.antesP - y.agoraP) - (x.antesP - x.agoraP)).slice(0, 3)
+        .map((x) => ({ tema: x.t, texto: 'era o ' + pAntes.get(x.t) + 'º antes (' + pct(x.antesP) + ') · '
+          + (cAno.get(x.t) ? 'em ' + ano + ', ' + pAno.get(x.t) + 'º (' + pct(x.agoraP) + ')' : 'não apareceu em ' + ano) }));
+      itens = [...subiram, ...recuaram];
+    } else {
+      // Acervo sem anos anteriores para comparar: só os temas mais frequentes do ano.
+      itens = [...cAno].filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).slice(0, 8)
+        .map(([tema, n]) => ({ tema, texto: plural(n, 'sonho', 'sonhos') + ' · ' + pct(parte(n, noAno.length)) + ' dos sonhos de ' + ano }));
+    }
+    if (noAno.length >= 3) add({
       ...META.ano,
-      titulo: 'Os temas que mais apareceram em ' + ano,
-      itens: [...conta].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8)
-        .map(([tema, n]) => ({ tema, texto: plural(n, 'sonho', 'sonhos') + ' · ' + Math.round((n / doAnoSonhos.length) * 100) + '% dos sonhos de ' + ano + (novo(tema) ? ' · novo este ano' : '') })),
+      titulo: antes.length >= 10 ? 'O que ' + ano + ' trouxe de diferente' : 'Os temas que mais apareceram em ' + ano,
+      itens,
     });
   }
 
