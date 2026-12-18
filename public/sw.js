@@ -1,5 +1,5 @@
 // Service worker simples: guarda a casca do app para abrir rápido e funcionar sem internet.
-const CACHE = 'sonhario-v3';
+const CACHE = 'sonhario-v4';
 const SHELL = ['/', '/app', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/maskable-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,13 +19,17 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return; // Supabase, Google Fonts etc. vão direto para a rede
   if (url.pathname.startsWith('/api/')) return; // imagens geradas na hora: sem cache aqui
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('/app').then((r) => r || caches.match('/'))));
+    // A página sempre vem fresca do site (sem cache do navegador): é ela que diz quais arquivos a versão atual usa.
+    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => caches.match('/app').then((r) => r || caches.match('/'))));
     return;
   }
   e.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy));
+      // Só guarda o que chegou certo: um erro guardado aqui travaria a tela até limpar o cache.
+      if (res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy));
+      }
       return res;
     }))
   );

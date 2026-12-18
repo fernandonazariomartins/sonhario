@@ -32,8 +32,17 @@ const telas = {
 // Depois de uma versão nova ir ao ar, uma aba aberta antes pede arquivos que já não existem.
 // Nesse caso recarrega uma vez (com a versão nova), em vez de deixar a tela em branco.
 const RECARREGOU = 'sonhario:recarregou-versao';
+// Recarrega do zero: apaga os arquivos guardados pelo app e pede ao navegador a versão atual.
+async function recarregarDoZero() {
+  try {
+    if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('sonhario-')) await caches.delete(k);
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update();
+  } catch { /* recarrega mesmo assim */ }
+  location.reload();
+}
 const tela = (n) => lazy(() => telas[n]().then((m) => { sessionStorage.removeItem(RECARREGOU); return m; }, (e) => {
-  if (!sessionStorage.getItem(RECARREGOU)) { sessionStorage.setItem(RECARREGOU, '1'); location.reload(); return new Promise(() => {}); }
+  if (!sessionStorage.getItem(RECARREGOU)) { sessionStorage.setItem(RECARREGOU, '1'); recarregarDoZero(); return new Promise(() => {}); }
   throw e;
 }));
 
@@ -48,7 +57,7 @@ class Falha extends React.Component {
       <div style={{ padding: 32, maxWidth: 560, margin: '40px auto', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Manrope, sans-serif' }}>
         <strong style={{ fontSize: 18 }}>Algo deu errado ao abrir esta tela.</strong>
         <span style={{ color: '#5b6472', fontSize: 14 }}>{String(this.state.erro?.message || this.state.erro)}</span>
-        <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => location.reload()}>Recarregar</button>
+        <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { sessionStorage.removeItem(RECARREGOU); recarregarDoZero(); }}>Recarregar</button>
       </div>
     );
   }
