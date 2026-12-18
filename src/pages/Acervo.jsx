@@ -660,101 +660,186 @@ function ComentarTema({ nome, n }) {
   );
 }
 
+// Barrinhas de frequência: um valor por mês. A mais alta ocupa a altura toda.
+function Barrinhas({ valores, altura = 16, largura = 3, cor = 'var(--azul-cinza)' }) {
+  const max = Math.max(1, ...valores);
+  return (
+    <span className="barrinhas" style={{ height: altura, gap: largura > 3 ? 2 : 1 }} aria-hidden="true">
+      {valores.map((v, i) => <span key={i} style={{ width: largura, height: Math.max(2, Math.round((v / max) * altura)), background: v ? cor : 'var(--line)' }} />)}
+    </span>
+  );
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const ORDENS = [['frequencia', 'Frequentes'], ['recentes', 'Recentes'], ['az', 'A–Z']];
+const NA_LISTA = 40;
+
+// Linha compacta de um sonho, na página de um tema.
+function LinhaSonho({ s, tema, achado }) {
+  const estiloTema = useCorTema();
+  const termos = achado?.termos;
+  const outros = (s.temas || []).filter((x) => x !== tema);
+  const texto = achado?.trecho || s.texto;
+  return (
+    <Link to={'/app/sonho/' + s.id} className="linha-sonho">
+      <span className="rotulo-forte linha-sonho-data">{dataCurta(s.sonhado_em)}</span>
+      <span className="linha-sonho-corpo">
+        <span className="linha-sonho-titulo">{s.titulo?.trim() ? <Realce texto={s.titulo} termos={termos} /> : <span style={{ color: 'var(--muted)' }}>Sem título</span>}</span>
+        {texto ? <span className="linha-sonho-texto sigilo"><Realce texto={texto} termos={termos} viuvas={false} /></span>
+          : <span className="linha-sonho-texto" style={{ fontStyle: 'italic', color: 'var(--muted)' }}>{s.audio ? 'Só o áudio' : (s.imagens || []).length ? 'Só a imagem' : ''}</span>}
+      </span>
+      <span className="linha-sonho-extras">
+        {outros.map((t) => <span key={t} className="chip" style={estiloTema(t)}>{t}</span>)}
+        {s.audio && <span className="linha-sonho-audio"><Mic size={12} w={2.4} />{duracao(s.audio.duracao)}</span>}
+      </span>
+    </Link>
+  );
+}
+
+// Aba Temas: a lista dos temas ao lado e só um tema aberto por vez.
+// Assim a página desenha os sonhos de um tema, e não de todos de uma vez.
 function PorTema({ sonhos, temas, achados }) {
   const estiloTema = useCorTema();
   const { sonhos: todos, laboratorio } = useEstado();
   const [juntando, setJuntando] = useState(false);
   const { notas } = useNotasTema();
   const [params, setParams] = useSearchParams();
-  const alvo = params.get('t');
-  // Com o laboratório aberto, tocar num tema abre o retrato dele (?r=tema, para voltar do sonho e continuar aberto).
-  const retrato = laboratorio ? params.get('r') || '' : '';
-  const r = useMemo(() => (retrato ? retratoDoTema(todos, retrato) : null), [retrato, todos]);
-  // Sonhos de cada tema, numa passada só pelo acervo.
-  const porTema = useMemo(() => {
+  const [filtro, setFiltro] = useState('');
+  const [ordem, setOrdem] = useState('frequencia');
+  const [todosNaLista, setTodosNaLista] = useState(false);
+  const detalhe = useRef(null);
+  const ano = new Date().getFullYear();
+
+  // Numa passada só pelo acervo: os sonhos de cada tema, o último, os meses deste ano e os temas que aparecem junto.
+  const dados = useMemo(() => {
     const m = new Map();
-    for (const s of sonhos) for (const t of s.temas || []) { const l = m.get(t); if (l) l.push(s); else m.set(t, [s]); }
+    for (const s of sonhos) {
+      const d = new Date(s.sonhado_em);
+      for (const t of s.temas || []) {
+        let x = m.get(t);
+        if (!x) m.set(t, (x = { sonhos: [], ultimo: s.sonhado_em, meses: new Array(12).fill(0), noAno: 0, junto: new Map() }));
+        x.sonhos.push(s);
+        if (s.sonhado_em > x.ultimo) x.ultimo = s.sonhado_em;
+        if (d.getFullYear() === ano) { x.meses[d.getMonth()]++; x.noAno++; }
+        for (const o of s.temas) if (o !== t) x.junto.set(o, (x.junto.get(o) || 0) + 1);
+      }
+    }
     return m;
-  }, [sonhos]);
-  // Com centenas de temas, monta as seções aos poucos, conforme a pessoa desce a página.
-  const LOTE = 12;
-  const [mostrados, setMostrados] = useState(LOTE);
-  const fim = useRef(null);
-  const faltam = mostrados < temas.length;
-  useEffect(() => {
-    const el = fim.current;
-    if (!el) return;
-    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) setMostrados((n) => n + LOTE); }, { rootMargin: '1200px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [faltam, mostrados]);
-  const irPara = (nome) => {
-    const i = temas.findIndex((t) => t.nome === nome);
-    if (i >= 0) setMostrados((n) => Math.max(n, i + LOTE));
-    let tentativas = 0;
-    const rolar = () => {
-      const el = document.getElementById('tema-' + encodeURIComponent(nome));
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      else if (tentativas++ < 30) setTimeout(rolar, 50);
-    };
-    setTimeout(rolar, 60);
+  }, [sonhos, ano]);
+
+  const visiveis = useMemo(() => {
+    const f = filtro.trim().toLowerCase();
+    let l = temas.filter((t) => dados.has(t.nome) && (!f || t.nome.toLowerCase().includes(f)));
+    if (ordem === 'recentes') l = [...l].sort((a, b) => (dados.get(b.nome).ultimo > dados.get(a.nome).ultimo ? 1 : -1));
+    if (ordem === 'az') l = [...l].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    return l;
+  }, [temas, dados, filtro, ordem]);
+
+  // Tema aberto: ?t=nome (ou o do retrato, ?r=). Sem nenhum, o primeiro da lista.
+  const retrato = laboratorio ? params.get('r') || '' : '';
+  const pedido = params.get('t') || retrato;
+  const atual = pedido && dados.has(pedido) ? pedido : visiveis[0]?.nome || temas[0]?.nome || '';
+  const r = useMemo(() => (retrato ? retratoDoTema(todos, retrato) : null), [retrato, todos]);
+  const abrir = (nome) => {
+    const novo = new URLSearchParams(params);
+    novo.set('t', nome);
+    if (novo.get('r') && novo.get('r') !== nome) novo.delete('r');
+    setParams(novo, { replace: true });
+    // No celular a lista fica em cima: desce até o tema.
+    if (window.matchMedia('(max-width: 760px)').matches) setTimeout(() => detalhe.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
   const abrirRetrato = (nome, fechar) => {
     const novo = new URLSearchParams(params);
+    novo.set('t', nome);
     if (fechar) novo.delete('r'); else novo.set('r', nome);
     setParams(novo, { replace: true });
-    irPara(nome);
   };
-  useEffect(() => {
-    if (alvo) irPara(alvo);
-  }, [alvo]);
-  useEffect(() => {
-    if (retrato) irPara(retrato);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const voltarALista = () => {
+    const novo = new URLSearchParams(params);
+    novo.delete('t'); novo.delete('r');
+    setParams(novo, { replace: true });
+  };
+
   const semTema = sonhos.filter((s) => !s.temas?.length);
+  const naLista = todosNaLista || filtro.trim() ? visiveis : visiveis.slice(0, NA_LISTA);
+  // Garante que o tema aberto apareça na lista, mesmo fora dos primeiros.
+  const listaFinal = atual && !naLista.some((t) => t.nome === atual) && visiveis.some((t) => t.nome === atual) ? [...naLista, visiveis.find((t) => t.nome === atual)] : naLista;
+
+  const x = dados.get(atual);
+  const lista = x?.sonhos || [];
+  const limite = achados?.size ? 24 : 8;
+  const junto = x ? [...x.junto.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5) : [];
+  const aberto = retrato === atual;
+  const nomeTema = <span className="sigilo-tag tema-grande" style={estiloTema(atual)}>{atual}</span>;
+
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-      <aside className="painel" style={{ flex: '1 1 220px', maxWidth: 280, padding: '16px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span className="rotulo" style={{ margin: '0 8px 8px' }}>Temas por frequência</span>
-        {laboratorio && <span style={{ margin: '-4px 8px 10px', fontSize: 12.5, lineHeight: 1.45, color: 'var(--azul)' }}>{semViuvas('Laboratório aberto: toque num tema para ver o retrato dele.')}</span>}
-        {temas.length > 1 && <button type="button" className="btn btn-tracejado" style={{ margin: '0 8px 10px', minHeight: 36, fontSize: 13 }} onClick={() => setJuntando(true)}>Juntar ou renomear temas</button>}
-        {temas.map((t) => <a key={t.nome} href={'#tema-' + encodeURIComponent(t.nome)} aria-current={retrato === t.nome ? 'true' : undefined} onClick={(e) => { e.preventDefault(); if (laboratorio) abrirRetrato(t.nome); else irPara(t.nome); }} style={{ minHeight: 40, padding: '0 10px', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--ink)', textDecoration: 'none', fontWeight: 600, background: retrato === t.nome ? 'var(--azul-claro)' : undefined }}><span className="chip" style={estiloTema(t.nome)}>{t.nome}</span><span style={{ color: 'var(--muted)', fontSize: 13 }}>{t.n}</span></a>)}
-        {semTema.length > 0 && <div className="aviso" style={{ margin: '10px 8px 0' }}><strong>{semTema.length} sem tema.</strong> <Link to="/app/acervo?st=1" style={{ color: 'inherit' }}>Ver só esses</Link> e abrir cada um para etiquetar.</div>}
-      </aside>
-      {juntando && <JuntarTemas temas={temas} aoFechar={() => setJuntando(false)} />}
-      <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {temas.slice(0, mostrados).map((t) => {
-          const lista = porTema.get(t.nome);
-          if (!lista?.length) return null;
-          const desde = lista[lista.length - 1].sonhado_em;
-          const aberto = retrato === t.nome;
-          const nome = <span className="sigilo-tag" style={{ ...estiloTema(t.nome), padding: '0 10px', borderRadius: 6 }}>{t.nome}</span>;
+    <div className={'temas' + (params.get('t') ? ' com-tema' : '')}>
+      <aside className="painel temas-lista">
+        <label className="busca temas-procurar"><Busca size={16} /><span className="sr">Procurar tema</span>
+          <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder={temas.length > 1 ? `Procurar entre ${temas.length} temas` : 'Procurar tema'} autoComplete="off" spellCheck={false} />
+        </label>
+        <div className="temas-ordem" role="group" aria-label="Ordenar temas">
+          {ORDENS.map(([v, nome]) => <button key={v} type="button" aria-pressed={ordem === v} className={ordem === v ? 'ativa' : ''} onClick={() => setOrdem(v)}>{nome}</button>)}
+        </div>
+        {laboratorio && <span style={{ margin: '0 8px 6px', fontSize: 12.5, lineHeight: 1.45, color: 'var(--azul)' }}>{semViuvas('Laboratório aberto: no tema, toque em “Ver o retrato”.')}</span>}
+        {listaFinal.map((t) => {
+          const sel = t.nome === atual;
           return (
-            <section key={t.nome} id={'tema-' + encodeURIComponent(t.nome)} className="painel" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14, scrollMarginTop: 84 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10 }}>
-                <div style={{ marginRight: 'auto' }}>
-                  <h2 className="titulo-m" style={{ fontSize: 32 }}>
-                    {laboratorio
-                      ? <button type="button" className="tema-clicavel" aria-expanded={aberto} title={aberto ? 'Fechar o retrato' : 'Ver o retrato deste tema'} onClick={() => abrirRetrato(t.nome, aberto)}>{nome}</button>
-                      : nome}
-                  </h2>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>{lista.length === 1 ? '1 sonho' : lista.length + ' sonhos'} · desde {mesAno(desde).toLowerCase()} · o último em {dataCurta(lista[0].sonhado_em)}</span>
-                </div>
-                <ComentarTema nome={t.nome} n={notasDoTema(notas, t.nome).length} />
-                <Link className="btn btn-linha" style={{ minHeight: 34 }} to={'/app/relatorio?tema=' + encodeURIComponent(t.nome)} title={'Relatório de ' + t.nome + ' em PDF'}><Documento size={14} /> PDF</Link>
-                {laboratorio && !aberto && <button type="button" className="btn btn-linha" style={{ minHeight: 34, color: 'var(--azul)' }} onClick={() => abrirRetrato(t.nome)}>Ver o retrato</button>}
-              </div>
-              {aberto && <RetratoTema r={r} aoFechar={() => abrirRetrato(t.nome, true)} />}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
-                {lista.slice(0, achados?.size ? 24 : 8).map((s) => <Nota key={s.id} s={s} comTemas achado={achados?.get(s.id)} />)}
-              </div>
-              {lista.length > (achados?.size ? 24 : 8) && <Link className="btn btn-linha" style={{ alignSelf: 'flex-start' }} to={'/app/acervo?tema=' + encodeURIComponent(t.nome)}>Ver os {lista.length} sonhos</Link>}
-            </section>
+            <button key={t.nome} type="button" className="tema-item" aria-current={sel ? 'true' : undefined} onClick={() => abrir(t.nome)}>
+              <span className="chip" style={estiloTema(t.nome)}>{t.nome}</span>
+              <Barrinhas valores={dados.get(t.nome).meses} cor={sel ? 'var(--azul)' : 'var(--azul-cinza)'} />
+              <span className="tema-item-n">{t.n}</span>
+            </button>
           );
         })}
-        {faltam && <div ref={fim} className="carregando-resto" role="status"><span className="girando" aria-hidden="true" />Mostrando mais temas…</div>}
-      </div>
+        {visiveis.length === 0 && <p style={{ margin: '6px 8px', fontSize: 14, color: 'var(--muted)' }}>Nenhum tema com “{filtro.trim()}”.</p>}
+        {!todosNaLista && !filtro.trim() && visiveis.length > NA_LISTA && <button type="button" className="btn btn-linha" style={{ margin: '8px 4px 0', minHeight: 38 }} onClick={() => setTodosNaLista(true)}>Mais {visiveis.length - NA_LISTA} temas</button>}
+        {temas.length > 1 && <button type="button" className="btn btn-tracejado" style={{ margin: '6px 4px 0', minHeight: 38, fontSize: 13 }} onClick={() => setJuntando(true)}>Juntar ou renomear temas</button>}
+        {semTema.length > 0 && <div className="aviso" style={{ margin: '10px 4px 0' }}><strong>{semTema.length} sem tema.</strong> <Link to="/app/acervo?st=1" style={{ color: 'inherit' }}>Ver só esses</Link> e abrir cada um para etiquetar.</div>}
+      </aside>
+      {juntando && <JuntarTemas temas={temas} aoFechar={() => setJuntando(false)} />}
+      {x && (
+        <section ref={detalhe} className="painel temas-detalhe" aria-label={'Tema ' + atual}>
+          <button type="button" className="temas-voltar" onClick={voltarALista}>← Todos os temas</button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10 }}>
+            <div style={{ marginRight: 'auto', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+              <h2 style={{ margin: 0, fontSize: 'inherit' }}>
+                {laboratorio
+                  ? <button type="button" className="tema-clicavel" aria-expanded={aberto} title={aberto ? 'Fechar o retrato' : 'Ver o retrato deste tema'} onClick={() => abrirRetrato(atual, aberto)}>{nomeTema}</button>
+                  : nomeTema}
+              </h2>
+              <span style={{ fontSize: 13, color: 'var(--muted)' }}>{lista.length === 1 ? '1 sonho' : lista.length + ' sonhos'} · desde {mesAno(lista[lista.length - 1].sonhado_em).toLowerCase()} · o último em {dataCurta(x.ultimo)}</span>
+            </div>
+            <ComentarTema nome={atual} n={notasDoTema(notas, atual).length} />
+            <Link className="btn btn-linha" style={{ minHeight: 34 }} to={'/app/relatorio?tema=' + encodeURIComponent(atual)} title={'Relatório de ' + atual + ' em PDF'}><Documento size={14} /> PDF</Link>
+            {laboratorio && !aberto && <button type="button" className="btn btn-linha" style={{ minHeight: 34, color: 'var(--azul)' }} onClick={() => abrirRetrato(atual)}>Ver o retrato</button>}
+          </div>
+          {aberto && <RetratoTema r={r} aoFechar={() => abrirRetrato(atual, true)} />}
+          <div className="temas-resumo">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+              <span className="rotulo">Em {ano} · {x.noAno === 1 ? '1 sonho' : x.noAno + ' sonhos'}</span>
+              <div className="temas-meses" aria-hidden="true">
+                {x.meses.map((v, i) => <span key={i}><span style={{ height: Math.max(3, Math.round((v / Math.max(1, ...x.meses)) * 64)), background: v ? 'var(--azul)' : 'var(--line)' }} />{MESES_CURTOS[i]}</span>)}
+              </div>
+              <span className="sr">{x.meses.map((v, i) => `${MESES_CURTOS[i]}: ${v}`).join(', ')}</span>
+            </div>
+            {junto.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+                <span className="rotulo">Aparece junto com</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 4px' }}>
+                  {junto.map(([t, n]) => <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginRight: 6 }}><button type="button" className="chip chip-link" style={{ ...estiloTema(t), border: 0, font: 'inherit', fontSize: 12.5, fontWeight: 600 }} onClick={() => abrir(t)}>{t}</button><span style={{ fontSize: 12, color: 'var(--muted)' }}>{n}</span></span>)}
+                </div>
+                <span style={{ fontSize: 12.5, lineHeight: 1.45, color: 'var(--muted)' }}>{semViuvas('Quantas vezes outro tema dividiu o mesmo sonho.')}</span>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span className="rotulo" style={{ marginBottom: 6 }}>Sonhos com {atual}</span>
+            {lista.slice(0, limite).map((s) => <LinhaSonho key={s.id} s={s} tema={atual} achado={achados?.get(s.id)} />)}
+            {lista.length > limite && <Link className="btn btn-linha" style={{ alignSelf: 'flex-start', marginTop: 12 }} to={'/app/acervo?tema=' + encodeURIComponent(atual)}>Ver os {lista.length} sonhos</Link>}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
-
