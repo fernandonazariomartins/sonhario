@@ -46,6 +46,34 @@ async function idb(modo, fn) {
   });
 }
 const lerDoAparelho = (uid) => idb('readonly', (s) => s.get(uid)).catch(() => null);
+
+// Chaves dos sonhos já abertas neste aparelho, guardadas junto da privada: na próxima visita,
+// o acervo abre sem desembrulhar (RSA) sonho por sonho, que é o que mais demora num acervo grande.
+// Não muda o que o aparelho consegue ler: quem tem a privada guardada já abre todas essas chaves.
+const CHAVES_SONHOS = (uid) => uid + ':sonhos';
+const doAparelho = new Set(); // ids cuja chave veio do aparelho (se não abrir o sonho, desembrulha de novo)
+let guardando = null;
+function guardarChavesDepois() {
+  if (!dono || !privada) return;
+  const uid = dono;
+  clearTimeout(guardando);
+  guardando = setTimeout(() => {
+    if (dono !== uid || !privada) return;
+    idb('readwrite', (s) => s.put(new Map(chavesSonhos), CHAVES_SONHOS(uid))).catch(() => {});
+  }, 1500);
+}
+async function lerChavesDoAparelho(uid) {
+  const m = await idb('readonly', (s) => s.get(CHAVES_SONHOS(uid))).catch(() => null);
+  if (!(m instanceof Map) || dono !== uid) return;
+  for (const [id, k] of m) if (!chavesSonhos.has(id)) { chavesSonhos.set(id, k); doAparelho.add(id); }
+}
+// A chave guardada não abriu o sonho: esquece e deixa desembrulhar de novo.
+export function chaveDoAparelhoFalhou(id) {
+  if (!doAparelho.has(id)) return false;
+  doAparelho.delete(id);
+  chavesSonhos.delete(id);
+  return true;
+}
 const guardarNoAparelho = (uid, k) => idb('readwrite', (s) => s.put(k, uid)).catch(() => {});
 const apagarDoAparelho = (uid) => idb('readwrite', (s) => s.delete(uid)).catch(() => {});
 
@@ -77,7 +105,7 @@ async function lerCofre(usuario) {
   modo = data.modo || 'avancado';
   publica = await importarPublica(data.publica);
   const guardada = await lerDoAparelho(usuario.id);
-  if (guardada) { privada = guardada; return 'aberto'; }
+  if (guardada) { privada = guardada; await lerChavesDoAparelho(usuario.id); return 'aberto'; }
   // Básico: abre sozinho com o código que o servidor guarda. Só o avançado pede a frase-senha.
   if (modo === 'basico') {
     try { await abrirPeloServidor(); return 'aberto'; } catch { /* sem servidor: pede a frase-senha, se houver */ }
@@ -95,12 +123,13 @@ async function abrirPeloServidor() {
 
 function limparMemoria() {
   modo = 'basico';
-  dono = null; meuEmail = ''; publica = null; privada = null; chavesSonhos.clear();
+  dono = null; meuEmail = ''; publica = null; privada = null; chavesSonhos.clear(); doAparelho.clear();
 }
 
 // Sair: este aparelho esquece a chave. Para voltar, precisa da frase-senha de novo.
 export async function esquecerAparelho(uid) {
-  if (uid) await apagarDoAparelho(uid);
+  clearTimeout(guardando);
+  if (uid) { await apagarDoAparelho(uid); await apagarDoAparelho(CHAVES_SONHOS(uid)); }
   limparMemoria();
 }
 
@@ -220,7 +249,7 @@ async function gravarNovaSenha(extraivel, senha) {
 // Sonho novo ganha chave nova; sonho já aberto usa a mesma (os arquivos e quem recebeu dependem dela).
 export async function chaveParaSalvar(id) {
   let k = chavesSonhos.get(id);
-  if (!k) { k = await novaChaveSonho(); chavesSonhos.set(id, k); }
+  if (!k) { k = await novaChaveSonho(); chavesSonhos.set(id, k); guardarChavesDepois(); }
   return k;
 }
 export const embrulharParaMim = (k) => embrulhar(k, publica);
@@ -231,6 +260,7 @@ export async function abrirChave(id, embrulhada) {
   if (!privada || !embrulhada) return null;
   const k = await desembrulhar(embrulhada, privada);
   chavesSonhos.set(id, k);
+  guardarChavesDepois();
   return k;
 }
 

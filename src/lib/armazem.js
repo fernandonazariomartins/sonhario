@@ -141,7 +141,7 @@ async function fechar(s, userId) {
 }
 
 // O sonho como chega do banco. Se não der para abrir, volta marcado como trancado.
-export async function abrirSonho(row, chaveEmbrulhada = row.chave_dono) {
+export async function abrirSonho(row, chaveEmbrulhada = row.chave_dono, segunda = false) {
   const resto = { ...row };
   const { cifrado, cifrado_amp } = row;
   for (const c of ['cifrado', 'cifrado_amp', 'chave', 'chave_dono']) delete resto[c];
@@ -153,6 +153,8 @@ export async function abrirSonho(row, chaveEmbrulhada = row.chave_dono) {
     const conclusoes = cifrado_amp ? await decifrar(cifrado_amp, k) : [];
     return { ...resto, titulo: p.titulo || '', texto: p.texto || '', temas: p.temas || [], tipo: p.tipo || 'sonho', ligados: p.ligados || [], conclusoes, _cifrado: true };
   } catch {
+    // A chave guardada no aparelho não serviu: tenta de novo com a que veio do banco.
+    if (!segunda && cofre.chaveDoAparelhoFalhou(row.id)) return abrirSonho(row, chaveEmbrulhada, true);
     return { ...resto, _cifrado: true, _trancado: true };
   }
 }

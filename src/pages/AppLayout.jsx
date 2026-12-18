@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ehVazio, arrumarDoNotion } from '../lib/importar.js';
 import { trocouDeTela } from '../lib/versao.js';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
@@ -188,7 +188,7 @@ export default function AppLayout() {
         </button>
       )}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {pedeFrase ? <Destrancar /> : abrindoCofre ? <p style={{ padding: 40, color: 'var(--muted)' }}>Abrindo…</p> : <Outlet />}
+        {pedeFrase ? <Destrancar /> : abrindoCofre ? <p style={{ padding: 40, color: 'var(--muted)' }}>Abrindo…</p> : <Suspense fallback={<p className="carregando-resto" role="status" style={{ padding: 40 }}><span className="girando" aria-hidden="true" />Abrindo…</p>}><Outlet /></Suspense>}
       </main>
       {!naCaptura && (
         <footer style={{ padding: '0 20px 108px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>

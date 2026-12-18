@@ -1,5 +1,5 @@
 import { vigiarVersao } from './lib/versao.js';
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -7,29 +7,57 @@ import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router
 const Roteador = import.meta.env.VITE_DEMO ? HashRouter : BrowserRouter;
 import './styles.css';
 import { EstadoProvider } from './lib/estado.jsx';
-import Home from './pages/Home.jsx';
-import AppLayout from './pages/AppLayout.jsx';
-import Captura from './pages/Captura.jsx';
-import Acervo from './pages/Acervo.jsx';
-import Sonho from './pages/Sonho.jsx';
-import Importar from './pages/Importar.jsx';
-import Insights from './pages/Insights.jsx';
-import Privacidade from './pages/Privacidade.jsx';
-import Compartilhados from './pages/Compartilhados.jsx';
-import Convite from './pages/Convite.jsx';
-import ConviteTerapeuta from './pages/ConviteTerapeuta.jsx';
-import Lixeira from './pages/Lixeira.jsx';
-import Pessoas from './pages/Pessoas.jsx';
-import Relatorio from './pages/Relatorio.jsx';
-import Painel from './pages/Painel.jsx';
-import Emocionario from './pages/Emocionario.jsx';
-import EmocionarioPublico from './pages/EmocionarioPublico.jsx';
+
+// Cada tela chega só quando é aberta: quem abre o gravador não espera baixar o acervo,
+// as observações e a home inteiros. Depois de abrir, o resto vem em segundo plano.
+const telas = {
+  Home: () => import('./pages/Home.jsx'),
+  AppLayout: () => import('./pages/AppLayout.jsx'),
+  Captura: () => import('./pages/Captura.jsx'),
+  Acervo: () => import('./pages/Acervo.jsx'),
+  Sonho: () => import('./pages/Sonho.jsx'),
+  Importar: () => import('./pages/Importar.jsx'),
+  Insights: () => import('./pages/Insights.jsx'),
+  Privacidade: () => import('./pages/Privacidade.jsx'),
+  Compartilhados: () => import('./pages/Compartilhados.jsx'),
+  Convite: () => import('./pages/Convite.jsx'),
+  ConviteTerapeuta: () => import('./pages/ConviteTerapeuta.jsx'),
+  Lixeira: () => import('./pages/Lixeira.jsx'),
+  Pessoas: () => import('./pages/Pessoas.jsx'),
+  Relatorio: () => import('./pages/Relatorio.jsx'),
+  Painel: () => import('./pages/Painel.jsx'),
+  Emocionario: () => import('./pages/Emocionario.jsx'),
+  EmocionarioPublico: () => import('./pages/EmocionarioPublico.jsx'),
+};
+const tela = (n) => lazy(telas[n]);
+const Home = tela('Home');
+const AppLayout = tela('AppLayout');
+const Captura = tela('Captura');
+const Acervo = tela('Acervo');
+const Sonho = tela('Sonho');
+const Importar = tela('Importar');
+const Insights = tela('Insights');
+const Privacidade = tela('Privacidade');
+const Compartilhados = tela('Compartilhados');
+const Convite = tela('Convite');
+const ConviteTerapeuta = tela('ConviteTerapeuta');
+const Lixeira = tela('Lixeira');
+const Pessoas = tela('Pessoas');
+const Relatorio = tela('Relatorio');
+const Painel = tela('Painel');
+const Emocionario = tela('Emocionario');
+const EmocionarioPublico = tela('EmocionarioPublico');
+
+// Com a primeira tela já na mão, baixa as outras sem pressa (abrir uma depois fica instantâneo).
+const adiantar = () => Object.values(telas).forEach((f) => f().catch(() => {}));
+if ('requestIdleCallback' in window) requestIdleCallback(adiantar, { timeout: 4000 }); else setTimeout(adiantar, 2500);
 import { SONHO_DESTAQUE } from './lib/demoDados.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <EstadoProvider>
-      <Roteador>
+      <Roteador future={{ v7_startTransition: true }}>
+        <Suspense fallback={<div className="tela-carregando" role="status" aria-label="Carregando" />}>
         <Routes>
           <Route path="/" element={<Home />} />
           {/* Demonstração: abre um sonho de exemplo, com o app inteiro para explorar (lib/demo.js). */}
@@ -58,6 +86,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </Roteador>
     </EstadoProvider>
   </React.StrictMode>
