@@ -7,7 +7,7 @@ const atual = () => document.querySelector('script[type="module"][src*="/assets/
 async function conferir() {
   if (nova || !atual()) return;
   try {
-    const html = await fetch('/', { cache: 'no-store' }).then((r) => r.text());
+    const html = await fetch('/?versao=' + Date.now(), { cache: 'no-store' }).then((r) => r.text());
     const noSite = html.match(/\/assets\/index-[^"']+\.js/)?.[0];
     if (noSite && !atual().endsWith(noSite)) nova = true;
   } catch { /* sem internet: fica como está */ }
