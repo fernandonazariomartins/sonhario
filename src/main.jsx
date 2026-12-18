@@ -29,7 +29,30 @@ const telas = {
   Emocionario: () => import('./pages/Emocionario.jsx'),
   EmocionarioPublico: () => import('./pages/EmocionarioPublico.jsx'),
 };
-const tela = (n) => lazy(telas[n]);
+// Depois de uma versão nova ir ao ar, uma aba aberta antes pede arquivos que já não existem.
+// Nesse caso recarrega uma vez (com a versão nova), em vez de deixar a tela em branco.
+const RECARREGOU = 'sonhario:recarregou-versao';
+const tela = (n) => lazy(() => telas[n]().then((m) => { sessionStorage.removeItem(RECARREGOU); return m; }, (e) => {
+  if (!sessionStorage.getItem(RECARREGOU)) { sessionStorage.setItem(RECARREGOU, '1'); location.reload(); return new Promise(() => {}); }
+  throw e;
+}));
+
+// Se uma tela quebrar, mostra o erro e um botão para recarregar, em vez de sumir com tudo.
+class Falha extends React.Component {
+  constructor(p) { super(p); this.state = { erro: null }; }
+  static getDerivedStateFromError(erro) { return { erro }; }
+  componentDidCatch(erro) { console.error(erro); }
+  render() {
+    if (!this.state.erro) return this.props.children;
+    return (
+      <div style={{ padding: 32, maxWidth: 560, margin: '40px auto', display: 'flex', flexDirection: 'column', gap: 12, fontFamily: 'Manrope, sans-serif' }}>
+        <strong style={{ fontSize: 18 }}>Algo deu errado ao abrir esta tela.</strong>
+        <span style={{ color: '#5b6472', fontSize: 14 }}>{String(this.state.erro?.message || this.state.erro)}</span>
+        <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => location.reload()}>Recarregar</button>
+      </div>
+    );
+  }
+}
 const Home = tela('Home');
 const AppLayout = tela('AppLayout');
 const Captura = tela('Captura');
@@ -57,6 +80,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <EstadoProvider>
       <Roteador future={{ v7_startTransition: true }}>
+        <Falha>
         <Suspense fallback={<div className="tela-carregando" role="status" aria-label="Carregando" />}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -87,6 +111,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        </Falha>
       </Roteador>
     </EstadoProvider>
   </React.StrictMode>
