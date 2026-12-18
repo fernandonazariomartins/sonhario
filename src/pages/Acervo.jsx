@@ -670,7 +670,35 @@ function PorTema({ sonhos, temas, achados }) {
   // Com o laboratório aberto, tocar num tema abre o retrato dele (?r=tema, para voltar do sonho e continuar aberto).
   const retrato = laboratorio ? params.get('r') || '' : '';
   const r = useMemo(() => (retrato ? retratoDoTema(todos, retrato) : null), [retrato, todos]);
-  const irPara = (nome) => setTimeout(() => document.getElementById('tema-' + encodeURIComponent(nome))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  // Sonhos de cada tema, numa passada só pelo acervo.
+  const porTema = useMemo(() => {
+    const m = new Map();
+    for (const s of sonhos) for (const t of s.temas || []) { const l = m.get(t); if (l) l.push(s); else m.set(t, [s]); }
+    return m;
+  }, [sonhos]);
+  // Com centenas de temas, monta as seções aos poucos, conforme a pessoa desce a página.
+  const LOTE = 12;
+  const [mostrados, setMostrados] = useState(LOTE);
+  const fim = useRef(null);
+  const faltam = mostrados < temas.length;
+  useEffect(() => {
+    const el = fim.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) setMostrados((n) => n + LOTE); }, { rootMargin: '1200px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [faltam, mostrados]);
+  const irPara = (nome) => {
+    const i = temas.findIndex((t) => t.nome === nome);
+    if (i >= 0) setMostrados((n) => Math.max(n, i + LOTE));
+    let tentativas = 0;
+    const rolar = () => {
+      const el = document.getElementById('tema-' + encodeURIComponent(nome));
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else if (tentativas++ < 30) setTimeout(rolar, 50);
+    };
+    setTimeout(rolar, 60);
+  };
   const abrirRetrato = (nome, fechar) => {
     const novo = new URLSearchParams(params);
     if (fechar) novo.delete('r'); else novo.set('r', nome);
@@ -695,9 +723,9 @@ function PorTema({ sonhos, temas, achados }) {
       </aside>
       {juntando && <JuntarTemas temas={temas} aoFechar={() => setJuntando(false)} />}
       <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {temas.map((t) => {
-          const lista = sonhos.filter((s) => s.temas?.includes(t.nome));
-          if (!lista.length) return null;
+        {temas.slice(0, mostrados).map((t) => {
+          const lista = porTema.get(t.nome);
+          if (!lista?.length) return null;
           const desde = lista[lista.length - 1].sonhado_em;
           const aberto = retrato === t.nome;
           const nome = <span className="sigilo-tag" style={{ ...estiloTema(t.nome), padding: '0 10px', borderRadius: 6 }}>{t.nome}</span>;
@@ -724,7 +752,9 @@ function PorTema({ sonhos, temas, achados }) {
             </section>
           );
         })}
+        {faltam && <div ref={fim} className="carregando-resto" role="status"><span className="girando" aria-hidden="true" />Mostrando mais temas…</div>}
       </div>
     </div>
   );
 }
+

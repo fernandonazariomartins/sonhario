@@ -226,6 +226,9 @@ export function EstadoProvider({ children }) {
   }, [loja, avisar, recarregar]);
 
   // Exemplos só na tela, nunca no banco. Esperam a lista carregar para não piscar para quem já tem sonhos.
+  // Cores dos temas: calculadas uma vez para o acervo todo (cada etiqueta só consulta o mapa).
+  const mapaCores = useMemo(() => mapaDeCores(sonhos), [sonhos]);
+
   const exemplos = useMemo(() => (carregado && !semExemplos ? sonhosDeExemplo(sonhos.length) : []), [carregado, semExemplos, sonhos.length]);
 
   const fecharLogin = useCallback(() => setJanelaLogin(false), []);
@@ -265,7 +268,7 @@ export function EstadoProvider({ children }) {
   const valor = {
     cofre, abrirCofre, criarCofre, destrancar, recuperarCofre, recuperarBasico, trocarSenha, nivel, irParaAvancado, irParaBasico, trancarAcervo, abertosNoBanco,
     codigoRecuperacao, esquecerCodigo: () => setCodigoRecuperacao(''),
-    pronto, carregado, podeLer, usuario, sonhos, lixeira, restaurar, apagarDeVez, exemplos, semExemplos,
+    pronto, carregado, podeLer, usuario, sonhos, mapaCores, lixeira, restaurar, apagarDeVez, exemplos, semExemplos,
     esconderExemplos: () => { localStorage.setItem(SEM_EXEMPLOS, '1'); setSemExemplos(true); }, aviso, compartilhamentos, recarregarCompartilhamentos, modo, mudarModo, recarregarModo, laboratorio, mudarLaboratorio, comentarios, recarregarComentarios, avisar, recarregar, salvar, atualizar, apagar, salvarVarios, apagarTodos, apagarVarios,
     salvarAudio: (id, blob) => loja.salvarAudio(id, blob),
     urlAudio: (ref) => loja.urlAudio(ref),
@@ -297,7 +300,6 @@ export const useEstado = () => useContext(Ctx);
 
 // Estilo da etiqueta de um tema (fundo e texto), com a cor fixa daquele tema no acervo.
 export function useCorTema() {
-  const { sonhos } = useEstado();
-  const mapa = useMemo(() => mapaDeCores(sonhos), [sonhos]);
+  const { mapaCores: mapa } = useEstado();
   return useCallback((nome) => { const c = corDoTema(nome, mapa); return { background: c.fundo, color: c.texto }; }, [mapa]);
 }
