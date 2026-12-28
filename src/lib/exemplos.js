@@ -126,10 +126,6 @@ function conteudo(id) {
       { palavra: 'chave', texto: 'em 5 relatos, nunca como tema' },
       { palavra: 'ponte', texto: 'em 4 relatos, nunca como tema' },
     ] };
-    case 'inicial': return { itens: [
-      { sonho: sonhoEx('A casa com um andar a mais'), texto: '3 mar ' + (ano - 3) },
-      { tema: 'casa', texto: 'voltou em 13 sonhos depois' },
-    ] };
     case 'ciclo': return { itens: [{ sonho: sonhoEx('O trem que não parava'), texto: 'há 1 ano · ' + new Date().getDate() + ' ' + MESES[new Date().getMonth()] + ' ' + (ano - 1) }] };
     case 'estacoes': return { itens: [{ tema: 'água', texto: '7 de 11 aparições no verão' }] };
     case 'confronto': return { itens: [
@@ -176,7 +172,6 @@ export function requisito(id, { total, diasDeAcervo }) {
     case 'lugares': return 'Aparece quando um lugar estiver em 3 relatos';
     case 'associacao': return 'Aparece quando uma imagem estiver em 4 relatos sem virar tema';
     case 'grandes': return total < 10 ? falta(total, 10) : 'Aparece quando houver relatos mais longos que a média';
-    case 'inicial': return total < 10 ? falta(total, 10) : 'Aparece com 10 sonhos';
     case 'ciclo': return diasDeAcervo < 365 ? 'Aparece quando o seu acervo fizer um ano' : 'Aparece quando houver sonho nestes dias em outro ano';
     case 'estacoes': return diasDeAcervo < 365 ? 'Aparece quando o seu acervo fizer um ano' : 'Aparece quando um tema se concentrar numa estação';
     case 'confronto': return 'Aparece quando você marcar um sonho para dar atenção ou levar à sessão';

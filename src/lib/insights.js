@@ -2,6 +2,7 @@
 // Nada aqui interpreta sonhos: só conta o que se repete, some e volta.
 // Só aparece o insight que tem algo a mostrar no acervo de cada pessoa.
 import { normalizar, singular, ehSimbolo } from './coresTema.js';
+import { ehAnotacao } from './sonhos.js';
 
 const DIA = 864e5;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -56,8 +57,6 @@ export const META = {
     termo: 'No teste de associação de Jung, o que importava era o que passava sem ser notado. Aqui, imagens frequentes nos relatos que ainda não viraram tema.' },
   grandes: { id: 'grandes', nome: 'Grande sonho', titulo: 'Os sonhos mais complexos',
     termo: 'Jung separava os sonhos pequenos, do dia a dia, dos grandes sonhos, cheios de imagens e lembrados por anos. Aqui, os relatos com mais temas, pessoas, lugares e imagens. Não diz qual sonho importa mais: mostra onde há mais material para levar à sessão.' },
-  inicial: { id: 'inicial', nome: 'Sonho inicial', titulo: 'Onde o seu acervo começou',
-    termo: 'Jung dava peso especial ao primeiro sonho de um processo: muitas vezes ele antecipa o caminho inteiro. Este é o primeiro do seu acervo.' },
   ciclo: { id: 'ciclo', nome: 'Ciclo', titulo: 'Nesta época, em outros anos',
     termo: 'A psique tem o seu próprio calendário: datas e estações carregadas costumam voltar. Aqui, o que você sonhou nestes mesmos dias em anos anteriores.' },
   estacoes: { id: 'estacoes', nome: 'Ritmo das estações', titulo: 'Temas que têm época',
@@ -508,21 +507,6 @@ export function calcularInsights(sonhos, agora = Date.now()) {
     });
   }
 
-  // 12. Sonho inicial: o primeiro do acervo.
-  if (ordenados.length >= 10) {
-    const s0 = ordenados[0];
-    const t0 = +new Date(s0.sonhado_em);
-    const itens = [{ sonho: refSonho(s0), texto: dataDe(t0) }];
-    for (const t of new Set(s0.temas || [])) {
-      const depois = (ocorre.get(t) || []).filter((x) => x > t0).length;
-      if (depois) itens.push({ tema: t, texto: 'voltou em ' + plural(depois, 'sonho', 'sonhos') + ' depois' });
-    }
-    add({
-      ...META.inicial,
-      itens,
-    });
-  }
-
   // 13. Ciclo: o que você sonhou nesta época em outros anos.
   {
     const hoje = new Date(agora);
@@ -900,6 +884,21 @@ const AFETOS = [
   ['pressa', 'pressa atrasado atrasada atraso correndo corria correr fugir fugindo fugia'],
 ].map(([nome, ws]) => [nome, new Set(ws.split(' '))]);
 
+// Os afetos que o relato nomeia. "Não tinha medo" e "sem pressa" não contam: a negação vem até 3 palavras antes.
+const AFETO_DE = new Map(AFETOS.flatMap(([nome, ws]) => [...ws].map((w) => [w, nome])));
+const NEGACAO = new Set(['nao', 'sem', 'nem', 'nunca']);
+function afetosDe(s) {
+  const r = new Set();
+  for (const frase of ((s.titulo || '') + '. ' + (s.texto || '')).split(/[.!?…,;:\n]+/)) {
+    const ws = normalizar(frase).match(/[a-z]+/g) || [];
+    ws.forEach((w, i) => {
+      const nome = AFETO_DE.get(w) || AFETO_DE.get(singular(w));
+      if (nome && !ws.slice(Math.max(0, i - 3), i).some((x) => NEGACAO.has(x))) r.add(nome);
+    });
+  }
+  return r;
+}
+
 const DIAS_SONHO = 864e5;
 
 export function retratoDoTema(sonhos, tema) {
@@ -1006,11 +1005,7 @@ export function retratoDoTema(sonhos, tema) {
   // Clima: palavras de afeto nos relatos com esse tema, comparadas com o resto do acervo.
   const clima = [];
   {
-    const tem = palavras.map((m) => {
-      const r = new Set();
-      for (const k of m.keys()) for (const [nome, ws] of AFETOS) if (ws.has(k)) r.add(nome);
-      return r;
-    });
+    const tem = ordenados.map(afetosDe);
     for (const [nome] of AFETOS) {
       let d = 0, t = 0;
       tem.forEach((r, i) => { if (r.has(nome)) { t++; if (dentro[i]) d++; } });
@@ -1074,5 +1069,144 @@ export function retratoDoTema(sonhos, tema) {
     antes: sequencia(antes), depois: sequencia(depois),
     amplificacoes, emOutros, comAmplificacao, atencao, favoritos, perguntas: perguntas.slice(0, 6).map((q) => q.charAt(0).toUpperCase() + q.slice(1)),
     periodo: { ini: +new Date(ordenados[0].sonhado_em), fim: Date.now() },
+  };
+}
+
+// ——— Momento atual (laboratório) ———
+// Onde os sonhos estão agora: os últimos do acervo contra todos os anteriores, com o mais recente
+// pesando mais. É uma leitura de contagens: diz o que ocupa espaço, o que chegou, o que voltou e o
+// que calou. Não é diagnóstico e não diz o que nada disso significa.
+const JANELA = 60 * DIA; // os últimos 60 dias...
+const MIN_RECENTES = 5, MAX_RECENTES = 20; // ...com pelo menos 5 e no máximo 20 sonhos
+const MEIA_VIDA = 5; // a cada 5 sonhos para trás, o peso cai pela metade
+
+const juntar = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]);
+const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+export function momentoAtual(todos, agora = Date.now()) {
+  const ordenados = todos.filter((s) => !ehAnotacao(s)).sort((a, b) => +new Date(a.sonhado_em) - +new Date(b.sonhado_em));
+  const N = ordenados.length;
+  if (N < 10) return null;
+  const em = ordenados.map((s) => +new Date(s.sonhado_em));
+  const ultimoEm = em[N - 1];
+  // A janela conta a partir do último sonho, não de hoje: quem parou de anotar vê o último retrato possível.
+  const naJanela = em.filter((x) => ultimoEm - x <= JANELA).length;
+  const R = Math.min(MAX_RECENTES, Math.max(MIN_RECENTES, naJanela), N - MIN_RECENTES);
+  const corte = N - R; // daqui para a frente é "agora"; antes, "o resto"
+  const peso = (i) => 0.5 ** ((N - 1 - i) / MEIA_VIDA);
+  let pesoTotal = 0;
+  for (let i = corte; i < N; i++) pesoTotal += peso(i);
+  const ref = (i) => ({ id: ordenados[i].id, titulo: ordenados[i].titulo?.trim() || '', em: em[i] });
+
+  // Mede cada coisa (tema, pessoa, afeto) nos sonhos recentes e no resto do acervo.
+  const medir = (conjuntos) => {
+    const m = new Map();
+    conjuntos.forEach((c, i) => {
+      for (const x of c) {
+        if (!m.has(x)) m.set(x, { nome: x, n: 0, antes: 0, soma: 0, datas: [] });
+        const v = m.get(x);
+        v.datas.push(i);
+        if (i >= corte) { v.n++; v.soma += peso(i); } else v.antes++;
+      }
+    });
+    return [...m.values()].map((v) => ({ ...v, p: v.n / R, pAntes: v.antes / corte, forca: v.soma / pesoTotal, noUltimo: v.datas[v.datas.length - 1] === N - 1 }));
+  };
+
+  // Temas
+  const temas = medir(ordenados.map((s) => new Set(s.temas || [])));
+  const recentes = temas.filter((t) => t.n > 0).sort((a, b) => b.forca - a.forca || b.n - a.n);
+  const centro = recentes.filter((t) => t.n >= 2).slice(0, 5);
+  const novos = [], voltaram = [];
+  for (const t of recentes) {
+    const primeiro = t.datas.find((i) => i >= corte);
+    const anterior = t.datas.filter((i) => i < corte).pop();
+    if (anterior === undefined) novos.push({ tema: t.nome, n: t.n, noUltimo: t.noUltimo, em: em[primeiro] });
+    else if (em[primeiro] - em[anterior] >= 90 * DIA) voltaram.push({ tema: t.nome, n: t.n, noUltimo: t.noUltimo, gap: em[primeiro] - em[anterior], fora: tempo(em[primeiro] - em[anterior]) });
+  }
+  // Primeiro o que está no sonho mais recente.
+  novos.sort((a, b) => b.noUltimo - a.noUltimo || b.n - a.n || b.em - a.em);
+  voltaram.sort((a, b) => b.noUltimo - a.noUltimo || b.n - a.n || b.gap - a.gap);
+  // Calaram: pela frequência de antes, eram esperados em pelo menos 2 dos sonhos recentes, e não vieram.
+  const calaram = temas.filter((t) => t.n === 0 && t.antes >= 3 && t.pAntes * R >= 2)
+    .sort((a, b) => b.antes - a.antes).slice(0, 4)
+    .map((t) => ({ tema: t.nome, pAntes: t.pAntes, ultimo: em[t.datas[t.datas.length - 1]] }));
+
+  // Pessoas, pelo papel ou pelo nome, e o clima (afetos que os relatos nomeiam)
+  const palavras = ordenados.map(palavrasDe);
+  const nomes = nomesPorRelato(ordenados);
+  const forma = new Map();
+  const quem = ordenados.map((_, i) => {
+    const c = new Set();
+    for (const [k, orig] of [...palavras[i]].filter(([k]) => FIGURAS.includes(k)).concat([...nomes[i]])) {
+      c.add(k);
+      if (!forma.has(k)) forma.set(k, orig);
+    }
+    return c;
+  });
+  const pessoas = medir(quem).filter((p) => p.n >= 2).sort((a, b) => b.forca - a.forca || b.n - a.n).slice(0, 5)
+    .map((p) => ({ ...p, nome: forma.get(p.nome) }));
+  const afetos = ordenados.map(afetosDe);
+  const clima = medir(afetos).filter((c) => c.n >= 2).sort((a, b) => b.forca - a.forca || b.n - a.n).slice(0, 5);
+
+  // O sonho mais recente, e o que cada tema dele já fez antes no acervo
+  const u = N - 1;
+  const porNome = new Map(temas.map((t) => [t.nome, t]));
+  const ultimo = {
+    ...ref(u),
+    temas: [...new Set(ordenados[u].temas || [])].map((nome) => {
+      const t = porNome.get(nome);
+      const anterior = t.datas[t.datas.length - 2];
+      if (anterior === undefined) return { tema: nome, texto: 'primeira vez no acervo' };
+      const gap = em[u] - em[anterior];
+      if (gap >= 90 * DIA) return { tema: nome, texto: 'voltou depois de ' + tempo(gap) };
+      return { tema: nome, texto: t.n >= 2 ? `em ${t.n} dos últimos ${R} sonhos` : `${plural(t.datas.length, 'sonho', 'sonhos')} no acervo` };
+    }),
+    pessoas: [...quem[u]].map((k) => forma.get(k)),
+    afetos: [...afetos[u]],
+    comAmplificacao: !!ordenados[u].conclusoes?.length,
+  };
+
+  // Em aberto: sonhos recentes que você marcou e ainda não têm amplificação.
+  const abertos = [];
+  for (let i = N - 1; i >= corte; i--) {
+    const s = ordenados[i];
+    if ((s.status === 'dar_atencao' || s.levar_sessao) && !s.conclusoes?.length) abertos.push(ref(i));
+  }
+  let semAmplificacao = 0;
+  for (let i = corte; i < N; i++) if (!ordenados[i].conclusoes?.length) semAmplificacao++;
+
+  // A síntese, em frases montadas com os números acima.
+  const pct = (v) => Math.round(v * 100) + '%';
+  const c1 = centro[0];
+  const comTema = recentes.length > 0;
+  const titulo = c1 && c1.p >= 0.3 ? `${maiuscula(c1.nome)} no centro dos sonhos de agora`
+    : c1 ? 'Sonhos espalhados, sem um tema no centro'
+      : comTema ? 'Nenhum tema se repete nos sonhos de agora' : 'Os sonhos de agora ainda não têm temas';
+  const frases = [];
+  if (c1) {
+    const compara = !c1.antes ? 'e antes não tinha aparecido'
+      : c1.p >= c1.pAntes * 1.5 ? `mais do que no resto do acervo (${pct(c1.p)} contra ${pct(c1.pAntes)})`
+        : c1.p <= c1.pAntes / 1.5 ? `menos do que no resto do acervo (${pct(c1.p)} contra ${pct(c1.pAntes)})`
+          : `perto do que já era no resto do acervo (${pct(c1.p)} contra ${pct(c1.pAntes)})`;
+    frases.push(`${maiuscula(c1.nome)} é o tema que mais pesa agora: está em ${c1.n} dos últimos ${R} sonhos, ${compara}.`);
+    if (centro[1]) frases.push(`Logo depois ${centro[2] ? 'vêm' : 'vem'} ${juntar(centro.slice(1, 3).map((t) => t.nome))}.`);
+  }
+  if (voltaram[0]) frases.push(`${maiuscula(voltaram[0].tema)} voltou depois de ${voltaram[0].fora} sem aparecer${voltaram[0].noUltimo ? ', justo no sonho mais recente' : ''}.`);
+  if (novos[0]) frases.push(novos.length === 1 ? `${maiuscula(novos[0].tema)} apareceu pela primeira vez.` : `${maiuscula(juntar(novos.slice(0, 3).map((t) => t.tema)))} apareceram pela primeira vez.`);
+  if (calaram[0]) frases.push(`${maiuscula(calaram[0].tema)}, que estava em ${pct(calaram[0].pAntes)} dos sonhos de antes, não veio em nenhum destes.`);
+  if (clima[0]) frases.push(`Nos relatos, o sentimento que você mais nomeia é ${clima[0].nome}, em ${clima[0].n} dos ${R}.`);
+
+  // Perguntas para a sessão, a começar pelo sonho mais recente. Sem sugerir resposta.
+  const perguntas = [`O que você estava vivendo nos dias em volta do sonho mais recente${ultimo.titulo ? `, “${ultimo.titulo}”` : ''}?`];
+  if (c1) perguntas.push(`${maiuscula(c1.nome)} está em ${c1.n} dos últimos ${R} sonhos. Onde ${c1.nome} aparece na sua vida acordada, hoje?`);
+  if (voltaram[0]) perguntas.push(`${maiuscula(voltaram[0].tema)} ficou ${voltaram[0].fora} sem aparecer. O que havia na sua vida da outra vez, e o que há agora?`);
+  if (calaram[0]) perguntas.push(`${maiuscula(calaram[0].tema)} aparecia bastante e não vem desde ${dataDe(calaram[0].ultimo)}. O que mudou desde então?`);
+  if (clima[0]) perguntas.push(`${maiuscula(clima[0].nome)} aparece em ${clima[0].n} dos últimos ${R} relatos. Como é ${clima[0].nome} para você, fora dos sonhos?`);
+
+  return {
+    titulo, frases, ultimo, R, resto: corte, de: em[corte], ate: ultimoEm,
+    parado: agora - ultimoEm > 45 * DIA ? tempo(agora - ultimoEm) : null,
+    centro, novos: novos.slice(0, 5), voltaram: voltaram.slice(0, 5), calaram, pessoas, clima,
+    abertos: abertos.slice(0, 4), totalAbertos: abertos.length, semAmplificacao, perguntas: perguntas.slice(0, 5),
   };
 }
