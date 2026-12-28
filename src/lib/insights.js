@@ -1074,11 +1074,15 @@ export function retratoDoTema(sonhos, tema) {
 
 // ——— Momento atual (laboratório) ———
 // Onde os sonhos estão agora: os últimos do acervo contra todos os anteriores, com o mais recente
-// pesando mais. É uma leitura de contagens: diz o que ocupa espaço, o que chegou, o que voltou e o
-// que calou. Não é diagnóstico e não diz o que nada disso significa.
+// pesando mais. Traz as contagens (o que ocupa espaço, chegou, voltou e calou) e, por cima delas,
+// uma leitura em hipóteses (lerMomento). Não é diagnóstico e não dá significado a símbolo nenhum.
 const JANELA = 60 * DIA; // os últimos 60 dias...
 const MIN_RECENTES = 5, MAX_RECENTES = 20; // ...com pelo menos 5 e no máximo 20 sonhos
 const MEIA_VIDA = 5; // a cada 5 sonhos para trás, o peso cai pela metade
+
+// Afetos que pesam e que aliviam, para comparar o tom dos relatos. Saudade e desejo podem ser os dois: ficam de fora.
+const PESAM = ['medo', 'angústia', 'ansiedade', 'tristeza', 'raiva', 'vergonha', 'culpa', 'perda', 'pressa'];
+const ALIVIAM = ['alegria', 'paz', 'alívio'];
 
 const juntar = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]);
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -1196,6 +1200,8 @@ export function momentoAtual(todos, agora = Date.now()) {
   if (calaram[0]) frases.push(`${maiuscula(calaram[0].tema)}, que estava em ${pct(calaram[0].pAntes)} dos sonhos de antes, não veio em nenhum destes.`);
   if (clima[0]) frases.push(`Nos relatos, o sentimento que você mais nomeia é ${clima[0].nome}, em ${clima[0].n} dos ${R}.`);
 
+  const leitura = lerMomento({ R, corte, N, temas, centro, novos, voltaram, calaram, pessoas, afetos, ordenados, ultimo, ref, pct });
+
   // Perguntas para a sessão, a começar pelo sonho mais recente. Sem sugerir resposta.
   const perguntas = [`O que você estava vivendo nos dias em volta do sonho mais recente${ultimo.titulo ? `, “${ultimo.titulo}”` : ''}?`];
   if (c1) perguntas.push(`${maiuscula(c1.nome)} está em ${c1.n} dos últimos ${R} sonhos. Onde ${c1.nome} aparece na sua vida acordada, hoje?`);
@@ -1204,9 +1210,122 @@ export function momentoAtual(todos, agora = Date.now()) {
   if (clima[0]) perguntas.push(`${maiuscula(clima[0].nome)} aparece em ${clima[0].n} dos últimos ${R} relatos. Como é ${clima[0].nome} para você, fora dos sonhos?`);
 
   return {
-    titulo, frases, ultimo, R, resto: corte, de: em[corte], ate: ultimoEm,
+    titulo, frases, leitura, ultimo, R, resto: corte, de: em[corte], ate: ultimoEm,
     parado: agora - ultimoEm > 45 * DIA ? tempo(agora - ultimoEm) : null,
     centro, novos: novos.slice(0, 5), voltaram: voltaram.slice(0, 5), calaram, pessoas, clima,
     abertos: abertos.slice(0, 4), totalAbertos: abertos.length, semAmplificacao, perguntas: perguntas.slice(0, 5),
   };
+}
+
+// Uma leitura possível do momento: hipóteses montadas por regras, sem IA, a partir das contagens.
+// Fala do movimento dos sonhos (insistir, voltar, ceder lugar), nunca do significado de um símbolo.
+// Cada hipótese traz outro caminho possível, o dado de onde saiu e os sonhos para reler.
+function lerMomento({ R, corte, N, temas, centro, novos, voltaram, calaram, pessoas, afetos, ordenados, ultimo, ref, pct }) {
+  const q = (t) => `“${t}”`;
+  const recentesCom = (testa) => {
+    const r = [];
+    for (let i = N - 1; i >= corte && r.length < 3; i--) if (testa(i)) r.push(ref(i));
+    return r;
+  };
+  const tem = (i, t) => (ordenados[i].temas || []).includes(t);
+  const hipoteses = [];
+  const c1 = centro[0];
+  const insiste = c1 && c1.p >= 0.3 && c1.n >= 3 && c1.p >= c1.pAntes * 1.3;
+  const v1 = voltaram[0];
+
+  if (insiste) hipoteses.push({
+    id: 'insiste', nome: 'Algo insiste',
+    texto: `Os sonhos parecem dar voltas em torno de ${q(c1.nome)}. Para Jung, essa insistência costuma cercar uma questão que ainda não se mostrou inteira. Pode ser que algo ligado a isso esteja pedindo atenção agora; também pode ser o eco de dias em que o assunto esteve por perto.`,
+    base: `${c1.n} dos últimos ${R} sonhos (${pct(c1.p)}), contra ${pct(c1.pAntes)} antes`,
+    sonhos: recentesCom((i) => tem(i, c1.nome)),
+  });
+
+  if (v1) hipoteses.push({
+    id: 'volta', nome: 'Algo antigo foi tocado',
+    texto: `${q(v1.tema)} estava longe e reapareceu${v1.noUltimo ? ' justo no sonho mais recente' : ''}. Jung dizia que um complexo se constela quando a vida volta a tocar nele. Talvez alguma coisa destes dias tenha encostado numa história mais velha; ou a volta é passageira, e os próximos sonhos vão dizer.`,
+    base: `voltou depois de ${v1.fora}`,
+    sonhos: recentesCom((i) => tem(i, v1.tema)),
+  });
+
+  // Dois temas que passaram a vir no mesmo sonho.
+  let par = null;
+  {
+    const pares = new Map();
+    ordenados.forEach((s, i) => {
+      const t = [...new Set(s.temas || [])].sort();
+      for (let a = 0; a < t.length; a++) for (let b = a + 1; b < t.length; b++) {
+        const k = t[a] + '\u0000' + t[b];
+        const v = pares.get(k) || { a: t[a], b: t[b], n: 0, antes: 0 };
+        if (i >= corte) v.n++; else v.antes++;
+        pares.set(k, v);
+      }
+    });
+    par = [...pares.values()].filter((x) => x.n >= 2 && x.n / R >= 2 * (x.antes / corte) && !obvio(x.a, x.b)).sort((x, y) => y.n - x.n)[0];
+    if (par) hipoteses.push({
+      id: 'par', nome: 'Duas imagens se procuram',
+      texto: `${q(par.a)} e ${q(par.b)} têm vindo no mesmo sonho. Imagens que se atraem assim podem estar ligadas por um mesmo sentimento, mesmo quando na vida acordada parecem assuntos separados. Ou dividem só o cenário: reler os sonhos lado a lado ajuda a distinguir.`,
+      base: `juntos em ${par.n} dos últimos ${R} sonhos; antes, ${par.antes ? `em ${par.antes} de ${corte}` : 'nunca'}`,
+      sonhos: recentesCom((i) => tem(i, par.a) && tem(i, par.b)),
+    });
+  }
+
+  // O tom: em quantos relatos há um afeto que pesa ou que alivia, agora e antes.
+  let tom = null;
+  {
+    const parte = (nomes, de, ate) => {
+      let n = 0;
+      for (let i = de; i < ate; i++) if (nomes.some((x) => afetos[i].has(x))) n++;
+      return { n, p: n / (ate - de) };
+    };
+    const pesa = parte(PESAM, corte, N), pesaAntes = parte(PESAM, 0, corte);
+    const alivia = parte(ALIVIAM, corte, N), aliviaAntes = parte(ALIVIAM, 0, corte);
+    const dPesa = pesa.p - pesaAntes.p, dAlivia = alivia.p - aliviaAntes.p;
+    const monta = (id, nome, texto, x, antes, nomes, oque) => ({
+      id, nome, texto, base: `${oque} em ${x.n} dos últimos ${R} relatos (${pct(x.p)}), contra ${pct(antes.p)} antes`,
+      sonhos: recentesCom((i) => nomes.some((a) => afetos[i].has(a))),
+    });
+    if (pesa.n >= 3 && dPesa >= 0.15 && dPesa >= dAlivia) tom = monta('pesa', 'O tom ficou mais carregado',
+      'Seus relatos nomeiam mais sentimentos difíceis do que antes. Pode ser um período mais exigente, ou o contrário: sentimentos que antes ficavam calados encontrando palavra. Vale notar se o tom dos dias acompanha o das noites.', pesa, pesaAntes, PESAM, 'sentimentos difíceis');
+    else if (alivia.n >= 3 && dAlivia >= 0.15) tom = monta('alivia', 'O tom ficou mais leve',
+      'Seus relatos nomeiam mais calma, alegria ou alívio do que antes. Talvez algo tenha se acomodado; ou os sonhos estejam trazendo um respiro que falta ao dia. Para Jung, o sonho muitas vezes compensa a vida acordada.', alivia, aliviaAntes, ALIVIAM, 'calma, alegria ou alívio');
+    else if (pesaAntes.p - pesa.p >= 0.2) tom = monta('menos', 'O peso diminuiu',
+      'Sentimentos difíceis aparecem menos nos relatos do que antes. Pode ser que algo tenha se resolvido, ou que os relatos estejam mais curtos e digam menos do que você sentiu.', pesa, pesaAntes, PESAM, 'sentimentos difíceis');
+    if (tom) hipoteses.push(tom);
+  }
+
+  // Uma pessoa em evidência (se já não está dita como tema acima).
+  const ditos = [c1 && insiste ? c1.nome : '', v1?.tema || '', par?.a || '', par?.b || ''].filter(Boolean);
+  const p1 = pessoas.find((p) => p.p >= 0.2 && p.p >= p.pAntes * 1.5 && !ditos.some((t) => mesmaImagem(t, p.nome)));
+  if (p1) hipoteses.push({
+    id: 'pessoa', nome: 'Alguém chegou mais perto',
+    texto: `${q(p1.nome)} aparece mais do que costumava. Jung lia uma figura do sonho de dois jeitos: como a própria pessoa e a relação com ela, ou como um lado de quem sonha que tomou o seu rosto. Qual dos dois faz mais sentido, só você pode dizer.`,
+    base: `em ${p1.n} dos últimos ${R} relatos (${pct(p1.p)}), contra ${pct(p1.pAntes)} antes`,
+    sonhos: p1.datas.filter((i) => i >= corte).slice(-3).reverse().map(ref),
+  });
+
+  const k1 = calaram[0];
+  if (k1) hipoteses.push({
+    id: 'cede', nome: insiste ? 'Uma imagem cedeu lugar' : 'Algo saiu de cena',
+    texto: `${q(k1.tema)} era frequente e parou de vir${insiste ? `, enquanto ${q(c1.nome)} ganhou espaço` : ''}. Pode ser que o assunto tenha se acomodado, ou que continue com outra imagem. O que some dos sonhos nem sempre terminou.`,
+    base: `em ${pct(k1.pAntes)} dos sonhos de antes, em nenhum dos últimos ${R}; o último em ${dataDe(k1.ultimo)}`,
+    sonhos: [ref(temas.find((t) => t.nome === k1.tema).datas.slice(-1)[0])],
+  });
+
+  // O sonho mais recente dentro da série: continua o que vinha ou sai dela?
+  const u = ultimo.temas.map((t) => t.tema);
+  const naSerie = u.filter((t) => { for (let i = corte; i < N - 1; i++) if (tem(i, t)) return true; return false; });
+  const lugar = !u.length ? '' : naSerie.length
+    ? `O sonho mais recente continua essa série, com ${juntar(naSerie.slice(0, 2).map(q))}${v1?.noUltimo ? `, e traz de volta ${q(v1.tema)}` : ''}.`
+    : !c1 ? '' : 'O sonho mais recente sai do que vinha se repetindo: pode ser um desvio, ou o começo de outra coisa.';
+
+  // O conjunto, numa frase de abertura.
+  const novidade = novos.length >= 3 && novos.length > voltaram.length;
+  const abre = insiste && v1 ? `Parece um momento de insistência e de retorno: os sonhos giram em torno de ${q(c1.nome)} e, ao mesmo tempo, algo que estava longe voltou a aparecer.`
+    : insiste ? `Parece um momento de insistência: os sonhos voltam várias vezes a ${q(c1.nome)}, como quem ainda não terminou de olhar.`
+      : novidade ? 'Parece um momento de abertura: chegam imagens que ainda não tinham aparecido no seu acervo, e nenhuma tomou o centro.'
+        : v1 ? `Parece um momento de retorno: ${q(v1.tema)} voltou depois de ${v1.fora}, sem que um tema só tome conta.`
+          : c1 ? 'Parece um momento de continuidade: os sonhos seguem perto do que já traziam antes, sem uma virada clara.' : '';
+  const fecha = tom ? { pesa: 'O tom dos relatos pesa mais do que antes.', alivia: 'O tom dos relatos está mais leve do que antes.', menos: 'O tom dos relatos pesa menos do que antes.' }[tom.id] : '';
+  if (!abre) return null;
+  return { texto: [abre, lugar, fecha].filter(Boolean).join(' '), hipoteses: hipoteses.slice(0, 4) };
 }

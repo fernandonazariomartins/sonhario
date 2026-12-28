@@ -145,7 +145,7 @@ export default function Insights() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 680 }}>
               <span className="rotulo-forte" style={{ color: 'var(--azul)' }}>Laboratório onírico</span>
               <h2 className="titulo-m" style={{ fontSize: 26 }}>Observações extras</h2>
-              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: 'var(--muted)' }}>{semViuvas('Em teste. Mostram onde os seus sonhos estão agora, o que anda junto no acervo e talvez tenha passado sem você notar. Continuam sendo contagens: o sentido é seu. Só aparecem para quem abriu o laboratório.')}</p>
+              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: 'var(--muted)' }}>{semViuvas('Em teste. Mostram onde os seus sonhos estão agora, o que anda junto no acervo e talvez tenha passado sem você notar. Partem sempre de contagens; o Momento atual arrisca hipóteses, e o sentido é seu. Só aparecem para quem abriu o laboratório.')}</p>
             </div>
             <button type="button" className="btn btn-linha" style={{ minHeight: 36 }} onClick={() => { mudarLaboratorio(false); avisar('Laboratório fechado. Para abrir de novo, use a senha na busca.'); }}>Fechar o laboratório</button>
           </div>
