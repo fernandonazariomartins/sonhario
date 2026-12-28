@@ -15,7 +15,7 @@ function Quadro({ nome, titulo, termo, children }) {
   return (
     <article className="insight largo">
       <span className="rotulo-forte" style={{ color: 'var(--azul)' }}>{nome}</span>
-      <h2 style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-0.03em' }}>{semViuvas(titulo)}</h2>
+      <h2 style={{ fontSize: 22, fontWeight: 400, letterSpacing: '-0.03em' }}>{typeof titulo === 'string' ? semViuvas(titulo) : titulo}</h2>
       {children}
       <p style={{ margin: 'auto 0 0', paddingTop: 10, borderTop: '1px solid var(--line)', fontSize: 12.5, lineHeight: 1.55, color: 'var(--muted)', maxWidth: 820 }}>{semViuvas(termo)}</p>
     </article>
@@ -415,6 +415,21 @@ function Barra({ rotulo, para, n, de, estilo, max }) {
   );
 }
 
+// Barra com um traço: quanto aparece aqui e, no traço, quanto aparece no resto do acervo.
+function Comparada({ rotulo, p, resto }) {
+  const pct = (v) => Math.round(v * 100) + '%';
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(92px, 34%) 1fr auto', alignItems: 'center', gap: 10 }}>
+      {rotulo}
+      <span style={{ position: 'relative', height: 10, borderRadius: 5, background: 'var(--cinza)' }}>
+        <span style={{ position: 'absolute', inset: 0, width: Math.min(100, p * 100) + '%', background: 'var(--azul)', borderRadius: 5 }} />
+        <span title="no resto do acervo" style={{ position: 'absolute', top: -3, bottom: -3, left: Math.min(99, resto * 100) + '%', width: 2, background: 'var(--ink)' }} />
+      </span>
+      <span style={{ fontSize: 12.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{pct(p)} · resto {pct(resto)}</span>
+    </div>
+  );
+}
+
 function Amplificacao({ a }) {
   const [inteira, setInteira] = useState(false);
   const longa = a.texto.length > 320;
@@ -488,16 +503,7 @@ export function RetratoTema({ r, aoFechar }) {
         )}
         {r.clima.length > 0 && (
           <Bloco titulo="O clima dos relatos" dica="Palavras de sentimento escritas por você nos relatos. Ao lado, o mesmo no resto do acervo.">
-            {r.clima.map((c) => (
-              <div key={c.nome} style={{ display: 'grid', gridTemplateColumns: '92px 1fr auto', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 14, fontWeight: 700 }}>{c.nome}</span>
-                <span style={{ position: 'relative', height: 10, borderRadius: 5, background: 'var(--cinza)' }}>
-                  <span style={{ position: 'absolute', inset: 0, width: Math.min(100, c.p * 100) + '%', background: 'var(--azul)', borderRadius: 5 }} />
-                  <span title="no resto do acervo" style={{ position: 'absolute', top: -3, bottom: -3, left: Math.min(100, c.pFora * 100) + '%', width: 2, background: 'var(--ink)' }} />
-                </span>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{pct(c.p)} · resto {pct(c.pFora)}</span>
-              </div>
-            ))}
+            {r.clima.map((c) => <Comparada key={c.nome} rotulo={<span style={{ fontSize: 14, fontWeight: 700 }}>{c.nome}</span>} p={c.p} resto={c.pFora} />)}
           </Bloco>
         )}
         {(r.antes.length > 0 || r.depois.length > 0) && (
@@ -541,5 +547,90 @@ export function RetratoTema({ r, aoFechar }) {
         <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{semViuvas('Perguntas montadas com os números acima. Não têm resposta certa: servem para começar a conversa.')}</span>
       </div>
     </section>
+  );
+}
+
+// ——— Momento atual ———
+// Os últimos sonhos contra o resto do acervo, a começar pelo mais recente.
+
+export function MomentoAtual({ m }) {
+  const estiloTema = useCorTema();
+  if (!m) return null;
+  const linkTema = (t) => '/app/acervo?tema=' + encodeURIComponent(t);
+  const Chip = ({ t }) => <Link to={linkTema(t)} className="chip" style={{ ...estiloTema(t), height: 26, fontSize: 13.5, justifySelf: 'start', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</Link>;
+  const linha = (tema, texto) => (
+    <div key={tema} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px' }}>
+      <Chip t={tema} /><span style={{ fontSize: 13.5, color: 'var(--muted)' }}>{texto}</span>
+    </div>
+  );
+  const u = m.ultimo;
+  return (
+    <Quadro nome="Momento atual" titulo={<span className="sigilo">{semViuvas(m.titulo)}</span>}
+      termo={`Compara os últimos ${m.R} sonhos com os ${m.resto} anteriores, e os mais recentes pesam mais. É contagem, feita sem IA: mostra onde os seus sonhos estão agora, não o que isso quer dizer. Não é um diagnóstico e não substitui a análise.`}>
+      <span style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: -6 }}>
+        {semViuvas(`Últimos ${m.R} sonhos, de ${data(m.de)} a ${data(m.ate)}`)}
+      </span>
+      {m.parado && <p style={{ margin: 0, fontSize: 14, color: 'var(--warn-ink)' }}>{semViuvas(`O último sonho registrado foi há ${m.parado}: este retrato é daquela época.`)}</p>}
+      {m.frases.length > 0 && <p className="leitura sigilo" style={{ margin: 0, maxWidth: 720 }}>{semViuvas(m.frases.join(' '))}</p>}
+
+      <div className="momento-ultimo">
+        <span className="rotulo">O sonho mais recente · {data(u.em)}</span>
+        <Link to={'/app/sonho/' + u.id} className="sigilo" style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', textDecoration: 'none' }}>{u.titulo || 'Sem título'}</Link>
+        {u.temas.length > 0
+          ? u.temas.map((t) => linha(t.tema, t.texto))
+          : <span style={{ fontSize: 13.5, color: 'var(--muted)' }}>{semViuvas('Ainda sem temas. Marcando os temas dele, este retrato fica mais preciso.')}</span>}
+        {(u.pessoas.length > 0 || u.afetos.length > 0) && (
+          <span className="sigilo" style={{ fontSize: 13.5, color: 'var(--muted)' }}>
+            {semViuvas([u.pessoas.length > 0 && 'Quem aparece: ' + u.pessoas.join(', '), u.afetos.length > 0 && 'Sentimentos no relato: ' + u.afetos.join(', ')].filter(Boolean).join(' · '))}
+          </span>
+        )}
+        {!u.comAmplificacao && <Link to={'/app/sonho/' + u.id} style={{ fontSize: 13.5, fontWeight: 700 }}>Escrever uma amplificação</Link>}
+      </div>
+
+      <div className="retrato-grade">
+        {m.centro.length > 0 && (
+          <Bloco titulo="O que ocupa espaço agora" dica="Em que parte dos últimos sonhos cada tema está. O traço preto marca o resto do acervo.">
+            {m.centro.map((t) => <Comparada key={t.nome} rotulo={<Chip t={t.nome} />} p={t.p} resto={t.pAntes} />)}
+          </Bloco>
+        )}
+        {(m.novos.length > 0 || m.voltaram.length > 0) && (
+          <Bloco titulo="O que chegou ou voltou">
+            {m.voltaram.map((t) => linha(t.tema, 'voltou depois de ' + t.fora))}
+            {m.novos.map((t) => linha(t.tema, 'primeira vez, em ' + data(t.em)))}
+          </Bloco>
+        )}
+        {m.calaram.length > 0 && (
+          <Bloco titulo="O que calou" dica="Temas frequentes antes que não vieram em nenhum dos últimos sonhos.">
+            {m.calaram.map((t) => linha(t.tema, 'o último em ' + data(t.ultimo)))}
+          </Bloco>
+        )}
+        {m.clima.length > 0 && (
+          <Bloco titulo="O clima dos relatos" dica="Palavras de sentimento escritas por você. O traço preto marca o resto do acervo.">
+            {m.clima.map((c) => <Comparada key={c.nome} rotulo={<span style={{ fontSize: 14, fontWeight: 700 }}>{c.nome}</span>} p={c.p} resto={c.pAntes} />)}
+          </Bloco>
+        )}
+        {m.pessoas.length > 0 && (
+          <Bloco titulo="Quem está por perto" dica="Pessoas dos últimos relatos, pelo papel ou pelo nome.">
+            {m.pessoas.map((p) => <Comparada key={p.nome} rotulo={<Link to={'/app/acervo?q=' + encodeURIComponent(p.nome)} className="sigilo" style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nome}</Link>} p={p.p} resto={p.pAntes} />)}
+          </Bloco>
+        )}
+        <Bloco titulo="O que ainda está em aberto">
+          <span style={{ fontSize: 14 }}>{semViuvas(m.semAmplificacao ? `${m.semAmplificacao} dos últimos ${m.R} sonhos ainda sem amplificação.` : `Todos os últimos ${m.R} sonhos já têm amplificação.`)}</span>
+          {m.abertos.length > 0 && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{semViuvas(`Você marcou ${m.totalAbertos === 1 ? 'este' : 'estes'} para dar atenção ou levar à sessão:`)}</span>}
+          {m.abertos.map((s) => (
+            <Link key={s.id} to={'/app/sonho/' + s.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, color: 'var(--ink)', textDecoration: 'none', padding: '4px 0', borderBottom: '1px solid var(--line)' }}>
+              <strong className="sigilo" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.titulo || 'Sem título'}</strong>
+              <span style={{ fontSize: 12.5, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{data(s.em)}</span>
+            </Link>
+          ))}
+        </Bloco>
+      </div>
+
+      <div className="retrato-perguntas" style={{ background: 'var(--cinza)' }}>
+        <span className="rotulo-forte" style={{ color: 'var(--azul)' }}>Para levar à sessão</span>
+        <ol>{m.perguntas.map((q, k) => <li key={k} className="sigilo">{semViuvas(q)}</li>)}</ol>
+        <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>{semViuvas('Perguntas montadas com os números acima. Não têm resposta certa: servem para começar a conversa.')}</span>
+      </div>
+    </Quadro>
   );
 }

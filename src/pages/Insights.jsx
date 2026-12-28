@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useEstado, useCorTema } from '../lib/estado.jsx';
-import { calcularInsights, calcularLaboratorio, META } from '../lib/insights.js';
+import { calcularInsights, calcularLaboratorio, momentoAtual, META } from '../lib/insights.js';
 import { INSIGHTS_EXEMPLO, insightDeExemplo, requisito } from '../lib/exemplos.js';
 import { Cadeado } from '../components/Icones.jsx';
-import { CurvaTemas, MapaPessoas, MapaTemas } from '../components/Laboratorio.jsx';
+import { CurvaTemas, MapaPessoas, MapaTemas, MomentoAtual } from '../components/Laboratorio.jsx';
 import { semViuvas } from '../lib/tipografia.js';
 import { compararNovidades, guardar, linhas, quandoFoi } from '../lib/novidades.js';
 
@@ -110,6 +110,7 @@ export default function Insights() {
   const { sonhos, exemplos, carregado, podeLer, usuario, laboratorio, mudarLaboratorio, avisar } = useEstado();
   const r = useMemo(() => calcularInsights(sonhos), [sonhos]);
   const lab = useMemo(() => (laboratorio ? calcularLaboratorio(sonhos) : null), [laboratorio, sonhos]);
+  const momento = useMemo(() => (laboratorio ? momentoAtual(sonhos) : null), [laboratorio, sonhos]);
   // Vindo da busca (#laboratorio), desce até a seção.
   useEffect(() => {
     if (lab && location.hash === '#laboratorio') document.getElementById('laboratorio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -144,13 +145,14 @@ export default function Insights() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 680 }}>
               <span className="rotulo-forte" style={{ color: 'var(--azul)' }}>Laboratório onírico</span>
               <h2 className="titulo-m" style={{ fontSize: 26 }}>Observações extras</h2>
-              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: 'var(--muted)' }}>{semViuvas('Em teste. Mostram o que anda junto no seu acervo e talvez tenha passado sem você notar. Continuam sendo contagens: o sentido é seu. Só aparecem para quem abriu o laboratório.')}</p>
+              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, color: 'var(--muted)' }}>{semViuvas('Em teste. Mostram onde os seus sonhos estão agora, o que anda junto no acervo e talvez tenha passado sem você notar. Continuam sendo contagens: o sentido é seu. Só aparecem para quem abriu o laboratório.')}</p>
             </div>
             <button type="button" className="btn btn-linha" style={{ minHeight: 36 }} onClick={() => { mudarLaboratorio(false); avisar('Laboratório fechado. Para abrir de novo, use a senha na busca.'); }}>Fechar o laboratório</button>
           </div>
-          {(lab.lista.length > 0 || lab.pessoas.length > 0 || lab.nomes.length > 0 || lab.mapaTemas || lab.curva)
+          {(momento || lab.lista.length > 0 || lab.pessoas.length > 0 || lab.nomes.length > 0 || lab.mapaTemas || lab.curva)
             ? (
               <div className="insights">
+                <MomentoAtual m={momento} />
                 <MapaPessoas pessoas={lab.pessoas} periodo={lab.periodo} />
                 <MapaPessoas pessoas={lab.nomes} periodo={lab.periodo} tipo="nomes" />
                 <CurvaTemas curva={lab.curva} />
