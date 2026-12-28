@@ -566,12 +566,40 @@ export function MomentoAtual({ m }) {
   const u = m.ultimo;
   return (
     <Quadro nome="Momento atual" titulo={<span className="sigilo">{semViuvas(m.titulo)}</span>}
-      termo={`Compara os últimos ${m.R} sonhos com os ${m.resto} anteriores, e os mais recentes pesam mais. É contagem, feita sem IA: mostra onde os seus sonhos estão agora, não o que isso quer dizer. Não é um diagnóstico e não substitui a análise.`}>
+      termo={`Compara os últimos ${m.R} sonhos com os ${m.resto} anteriores, e os mais recentes pesam mais. A leitura é montada sem IA, por regras simples em cima das contagens: são hipóteses para conferir com o que você vive, não respostas. Não é um diagnóstico e não substitui a análise.`}>
       <span style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: -6 }}>
         {semViuvas(`Últimos ${m.R} sonhos, de ${data(m.de)} a ${data(m.ate)}`)}
       </span>
       {m.parado && <p style={{ margin: 0, fontSize: 14, color: 'var(--warn-ink)' }}>{semViuvas(`O último sonho registrado foi há ${m.parado}: este retrato é daquela época.`)}</p>}
-      {m.frases.length > 0 && <p className="leitura sigilo" style={{ margin: 0, maxWidth: 720 }}>{semViuvas(m.frases.join(' '))}</p>}
+      {m.leitura && (
+        <>
+          <p className="leitura sigilo" style={{ margin: 0, maxWidth: 720 }}>{semViuvas(m.leitura.texto)}</p>
+          {m.leitura.hipoteses.length > 0 && (
+            <Bloco titulo="Hipóteses para conferir">
+              <div className="momento-hipoteses">
+                {m.leitura.hipoteses.map((h) => (
+                  <div key={h.id}>
+                    <strong style={{ fontSize: 16, fontWeight: 800 }}>{h.nome}</strong>
+                    <p className="sigilo" style={{ margin: 0, fontFamily: 'var(--serif)', fontSize: 15, lineHeight: 1.6 }}>{semViuvas(h.texto)}</p>
+                    <span style={{ marginTop: 'auto', paddingTop: 4, fontSize: 12.5, lineHeight: 1.5, color: 'var(--muted)' }}><strong>De onde vem:</strong> {semViuvas(h.base)}</span>
+                    {h.sonhos.length > 0 && (
+                      <span style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--muted)' }}>
+                        Reler: {h.sonhos.map((s, k) => <span key={s.id}>{k ? ' · ' : ''}<Link to={'/app/sonho/' + s.id} className="sigilo" style={{ fontWeight: 700 }}>{s.titulo || 'Sem título, ' + data(s.em)}</Link></span>)}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Bloco>
+          )}
+        </>
+      )}
+
+      {m.frases.length > 0 && (
+        <Bloco titulo="Os dados">
+          <p className="sigilo" style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, maxWidth: 720 }}>{semViuvas(m.frases.join(' '))}</p>
+        </Bloco>
+      )}
 
       <div className="momento-ultimo">
         <span className="rotulo">O sonho mais recente · {data(u.em)}</span>
